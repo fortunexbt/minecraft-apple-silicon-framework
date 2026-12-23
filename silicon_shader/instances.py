@@ -35,7 +35,7 @@ def closed(path, acknowledged):
             "Close this instance and pass --closed; no live settings/world copies"
         )
     result = subprocess.run(
-        ["ps", "-axo", "command="], capture_output=True, text=True, timeout=5
+        ["ps", "-axo", "command="], capture_output=True, text=True, timeout=30
     )
     if result.returncode:
         raise ValueError("Cannot inspect process list; closed state is unverified")
