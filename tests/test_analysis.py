@@ -185,6 +185,31 @@ class Places(unittest.TestCase):
             settled, {"beach": -3.9, "village": -3.6, "open bay": 3.9, "west bay": 3.2}
         )
 
+    def test_far_horizon_keeps_its_shape_against_every_other_borderless_flight(self):
+        far, others = None, []
+        for entry in entries():
+            bundle = entry["bundle"]
+            if bundle["schema_version"] != 2:
+                continue
+            settings = bundle["metadata"]["candidate"]["settings"]
+            if settings["visual_properties"].get("window_mode") != "borderless":
+                continue
+            own, control = (
+                Flight(bundle["runs"][k]) for k in ("candidate", "baseline")
+            )
+            others.append(control)
+            if "Far Horizon" in entry["presentation"]["title"]:
+                far = own
+            else:
+                others.append(own)
+        self.assertEqual(len(others), 5)
+        noise = library()["noise"]
+        noise = (noise["stretch_sd"], noise["stretch_df"])
+        results = [locate([far], [other], noise) for other in others]
+        self.assertTrue(all(r[0]["lead"] > 2 and r[4]["lead"] < -2 for r in results))
+        settled = [sum(r[k]["sure"] for r in results) for k in (0, 4)]
+        self.assertEqual(settled, [4, 3])  # The README and the site say so.
+
     def test_leads_are_relative_so_they_cancel(self):
         for result in library()["pairs"].values():
             self.assertAlmostEqual(

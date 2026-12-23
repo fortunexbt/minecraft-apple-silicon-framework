@@ -23,6 +23,8 @@ I tested that by trying to fool it:
 | 6 FPS | 39 of 42 |
 | Stretches blamed that I hadn't slowed | 0 |
 
+Far Horizon has flown only once, so I also compared that flight with all five other borderless flights. It gains over the beach and loses over the open bay against each of them. The gap clears the bar in four of five for the beach and three of five for the bay.
+
 Averages get the same treatment. Relaunching one setup moved its average by up to 1.9 FPS, and gaps under 5 FPS are always called ties.
 
 ## Try a setup in a copy
