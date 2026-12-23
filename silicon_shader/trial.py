@@ -8,7 +8,14 @@ from .catalog import read_index
 from .common import digest, properties, read
 from .discover import discover, hardware_info
 from .doctor import mod_inventory
-from .library import config_id, short_name, PROPERTY_NAMES, SETTING_NAMES, setting_value, shader_name
+from .library import (
+    config_id,
+    short_name,
+    PROPERTY_NAMES,
+    SETTING_NAMES,
+    setting_value,
+    shader_name,
+)
 from .verdict import between, say, weigh
 from .workload import WORKLOAD_ID
 
@@ -52,7 +59,9 @@ def setups(index=None):
 def compare(a, b, noise):
     """Any two shared setups, along the route and overall."""
     if not (a["flights"] and b["flights"]):
-        raise ValueError("The published index has no flights yet; pass --index data.json")
+        raise ValueError(
+            "The published index has no flights yet; pass --index data.json"
+        )
     if a is b:
         raise ValueError("Choose two different setups")
     result = between(a, b, noise)
@@ -65,7 +74,9 @@ def compare(a, b, noise):
 
 def pick(entries, wanted):
     found = [
-        e for e in entries if wanted in (e["slug"], e["name"], e["digest"], e["digest"][:12])
+        e
+        for e in entries
+        if wanted in (e["slug"], e["name"], e["digest"], e["digest"][:12])
     ]
     if len(found) != 1:
         raise ValueError(
@@ -89,7 +100,10 @@ def this_mac(entry):
         [h["family"]] + ([] if h["tier"] == "base" else [h["tier"].title()])
     )
     if not here.get("family"):
-        return False, "I couldn't read this Mac's chip, so treat the FPS as someone else's."
+        return (
+            False,
+            "I couldn't read this Mac's chip, so treat the FPS as someone else's.",
+        )
     if (here["family"], here["tier"]) != (there["family"], there["tier"]):
         return (
             False,
@@ -157,11 +171,17 @@ def plan(instance, entry):
                 for k, v in different.items()
             ]
         elif different:
-            manual.append("Open the shader options once in Iris so they can be edited, then run this again.")
+            manual.append(
+                "Open the shader options once in Iris so they can be edited, then run this again."
+            )
     else:
         manual.append(
             f"Select {shader_name(wanted)} {wanted['version']} in Iris"
-            + (f" (this instance uses {pack})." if pack else " (no pack is selected now).")
+            + (
+                f" (this instance uses {pack})."
+                if pack
+                else " (no pack is selected now)."
+            )
         )
 
     base = entry["metadata"]["baseline"]["mods"]
@@ -176,7 +196,10 @@ def fingerprint(instance):
     """Digests of every settings file a trial could possibly touch."""
     game = instances.game_dir(instance)
     files = [game / "options.txt", game / "config/renderscale.json5"]
-    files += [game / "config/iris.properties", *sorted((game / "shaderpacks").glob("*.txt"))]
+    files += [
+        game / "config/iris.properties",
+        *sorted((game / "shaderpacks").glob("*.txt")),
+    ]
     return {str(f.relative_to(game)): digest(f) for f in files if f.is_file()}
 
 
@@ -186,7 +209,9 @@ def start(source, destination, entry, closed=False):
     copy = instances.isolate(source, destination, closed)
     todo = plan(copy, entry)
     receipt = (
-        instances.apply_profile(copy, todo["profile"], closed) if todo["profile"] else None
+        instances.apply_profile(copy, todo["profile"], closed)
+        if todo["profile"]
+        else None
     )
     if fingerprint(source) != before:
         raise ValueError(
@@ -199,7 +224,11 @@ def start(source, destination, entry, closed=False):
         "changes": todo["changes"],
         "still_to_do": todo["manual"],
         "recipe": (entry.get("presentation") or {}).get("recipe_url"),
-        "original": {"path": str(source), "files_checked": len(before), "unchanged": True},
+        "original": {
+            "path": str(source),
+            "files_checked": len(before),
+            "unchanged": True,
+        },
         "performance": "Not measured on this Mac",
     }
 

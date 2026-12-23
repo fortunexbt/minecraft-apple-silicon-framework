@@ -29,7 +29,9 @@ class Quit(Exception):
 
 
 def interactive():
-    return sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+    return (
+        sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+    )
 
 
 def paint(text, style):
@@ -48,7 +50,9 @@ def home(path):
 
 
 def wrapped(text, indent="  "):
-    return textwrap.wrap(text, width() - 2, initial_indent=indent, subsequent_indent=indent)
+    return textwrap.wrap(
+        text, width() - 2, initial_indent=indent, subsequent_indent=indent
+    )
 
 
 def chart(values, columns, style, rows=2):
@@ -74,7 +78,10 @@ def flights(first, second):
     each = (width() - 18) // len(STRETCHES)
     lines = []
     for (label, track), style in ((first, "you"), (second, "strong")):
-        top, bottom = chart([1000 / fps for fps in track.fps], each * len(STRETCHES), style)
+        # Averaged over 1.25 s, like the trace on the site.
+        near = [track.fps[max(i - 2, 0) : i + 3] for i in range(len(track.fps))]
+        times = [1000 * len(part) / sum(part) for part in near]
+        top, bottom = chart(times, each * len(STRETCHES), style)
         lines += [f"  {'':<16}{top}", f"  {label[:15]:<16}{bottom}"]
     names = "".join(f"{name:<{each}}" for name in STRETCHES)
     return [*lines, paint(f"  {'':<16}{names.rstrip()}", "quiet"), ""]
@@ -86,14 +93,24 @@ def report_compare(a, b, result):
     lines += wrapped(result["body"])
     if result.get("where"):
         name = max(len(a["name"]), len(b["name"]))
-        lines += ["", paint("  FPS gained on the other, compared with the whole flight", "strong")]
+        lines += [
+            "",
+            paint(
+                "  FPS gained on the other, compared with the whole flight", "strong"
+            ),
+        ]
         for stretch in result["where"]:
             lead, half = stretch["lead"], stretch["half"]
             better = a["name"] if lead > 0 else b["name"]
             row = f"  {stretch['stretch']:<11}{better:<{name}}  {abs(lead):>4.1f} ± {half:<5.1f}"
             style = ("you" if lead > 0 else "strong") if stretch["sure"] else "quiet"
-            lines.append(paint(row + ("" if stretch["sure"] else "could be luck"), style))
-        lines += ["", *wrapped("The ± holds for all seven stretches at once, 95% of the time.")]
+            lines.append(
+                paint(row + ("" if stretch["sure"] else "could be luck"), style)
+            )
+        lines += [
+            "",
+            *wrapped("The ± holds for all seven stretches at once, 95% of the time."),
+        ]
     print("\n".join(lines) + "\n")
 
 
@@ -116,7 +133,9 @@ def setup_view(entry):
     run = entry["runs"]["candidate"]
     lines = []
     if entry["flights"]:
-        lines += flights((entry["name"], entry["flights"][0]), ("Control", entry["flights"][1]))
+        lines += flights(
+            (entry["name"], entry["flights"][0]), ("Control", entry["flights"][1])
+        )
     lines.append(
         f"  {run['average_fps']:.1f} FPS average, {run['worst_5s_fps']:.1f} in the slowest five seconds, "
         f"longest frame {run['max_ms']:.1f} ms"
@@ -172,7 +191,9 @@ def _menu(key, title, items, row, detail):
                 text = row(item)
                 lines.append(paint("> " + text, "you") if i == at else "  " + text)
             lines += ["", *detail(items[at]), ""]
-            lines.append(paint("  Up and down to look, Enter to choose, q to leave", "quiet"))
+            lines.append(
+                paint("  Up and down to look, Enter to choose, q to leave", "quiet")
+            )
             if drawn:
                 sys.stdout.write(f"\x1b[{drawn}A")
             sys.stdout.write("".join(f"\x1b[2K{line}\n" for line in lines) + "\x1b[J")
@@ -202,12 +223,16 @@ def choose_source(instances):
     return menu(
         "Which Minecraft should I copy?",
         instances,
-        lambda i: f"{i['name']:<30} Minecraft {i['versions'].get('net.minecraft', 'unknown')}",
+        lambda i: (
+            f"{i['name']:<30} Minecraft {i['versions'].get('net.minecraft', 'unknown')}"
+        ),
     )
 
 
 def confirm(question):
-    print(f"\n  {question} " + paint("Enter to go ahead, q to leave", "quiet"), flush=True)
+    print(
+        f"\n  {question} " + paint("Enter to go ahead, q to leave", "quiet"), flush=True
+    )
     with keyboard() as key:
         if key() != "enter":
             raise Quit
@@ -223,14 +248,26 @@ def rows(changes, style):
     name = max(len(c[0]) for c in changes) + 2
     old = max(len(c[1]) for c in changes) + 2
     lines = [f"  {n:<{name}}{a:<{old}}" + paint(b, style) for n, a, b in changes]
-    return lines + ([f"  and {rest} more shader options, listed in the receipt"] if rest else [])
+    return lines + (
+        [f"  and {rest} more shader options, listed in the receipt"] if rest else []
+    )
 
 
 def report_trial(entry, result):
     known, words = trial.this_mac(entry)
-    lines = ["", paint(f"  {entry['name']}", "strong") + "  " + paint(words, "good" if known else "late"), ""]
+    lines = [
+        "",
+        paint(f"  {entry['name']}", "strong")
+        + "  "
+        + paint(words, "good" if known else "late"),
+        "",
+    ]
     lines += setup_view(entry)
-    lines += ["", paint("  Changed in the copy", "strong"), *rows(result["changes"], "you")]
+    lines += [
+        "",
+        paint("  Changed in the copy", "strong"),
+        *rows(result["changes"], "you"),
+    ]
     if result["still_to_do"]:
         lines += ["", paint("  Left for you to do", "strong")]
         for item in result["still_to_do"]:
@@ -249,7 +286,12 @@ def report_trial(entry, result):
             f"  Receipt  {result['receipt']}",
             "",
             "  To put the copy back:",
-            paint(f'  silicon-shader rollback "{home(result["copy"])}" --closed'.replace('"~/', '~/"'), "you"),
+            paint(
+                f'  silicon-shader rollback "{home(result["copy"])}" --closed'.replace(
+                    '"~/', '~/"'
+                ),
+                "you",
+            ),
         ]
     print("\n".join(lines) + "\n")
 

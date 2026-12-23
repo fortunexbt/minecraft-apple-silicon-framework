@@ -50,10 +50,19 @@ def session(args, home):
 
     main, side = pty.openpty()
     fcntl.ioctl(side, termios.TIOCSWINSZ, struct.pack("HHHH", *SIZE, 0, 0))
-    env = {**os.environ, "HOME": str(home), "PYTHONPATH": str(ROOT), "TERM": "xterm-256color"}
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "PYTHONPATH": str(ROOT),
+        "TERM": "xterm-256color",
+    }
     env.pop("NO_COLOR", None)
     process = subprocess.Popen(
-        [sys.executable, "-m", "silicon_shader", *args], stdin=side, stdout=side, stderr=side, env=env
+        [sys.executable, "-m", "silicon_shader", *args],
+        stdin=side,
+        stdout=side,
+        stderr=side,
+        env=env,
     )
     os.close(side)
     output = b""
@@ -80,12 +89,18 @@ def html(text):
         if open_span:
             out += "</span>"
         rgb = re.fullmatch(r"38;2;(\d+);(\d+);(\d+)", code[1])
-        style = "color:#%02x%02x%02x" % tuple(map(int, rgb.groups())) if rgb else "font-weight:700"
+        style = (
+            "color:#%02x%02x%02x" % tuple(map(int, rgb.groups()))
+            if rgb
+            else "font-weight:700"
+        )
         open_span = code[1] != "0"
         if open_span:
             out += f'<span style="{style}">'
     # Neighbouring chart cells share a colour, so fold their spans together.
-    return re.sub(r'(<span style="([^"]*)">[^<]*)</span>(?=<span style="\2">)', r"\1\0", out)
+    return re.sub(
+        r'(<span style="([^"]*)">[^<]*)</span>(?=<span style="\2">)', r"\1\0", out
+    )
 
 
 def main():
@@ -100,7 +115,9 @@ def main():
     prompt = '<span class="typed">$ {}</span>\n'
     shown = '~/"' + copy[len(str(home)) + 1 :] + '"'
     text = prompt.format("silicon-shader try max-32 --closed") + html(first)
-    text += prompt.format(f"silicon-shader rollback {escape(shown, quote=False)} --closed") + html(second)
+    text += prompt.format(
+        f"silicon-shader rollback {escape(shown, quote=False)} --closed"
+    ) + html(second)
     text = re.sub(r'</span>\0<span style="[^"]*">', "", text).replace("\0", "")
     assert folder not in text, "a private path leaked into the recording"
     (ROOT / "site/terminal.html").write_text(text.rstrip() + "\n")

@@ -56,7 +56,9 @@ class PlacingFrames(unittest.TestCase):
             for run in entry["bundle"]["runs"].values():
                 flight = Flight(run)
                 harmonic = statistics.harmonic_mean(flight.fps)
-                self.assertAlmostEqual(harmonic, run["metrics"]["average_fps"], delta=0.6)
+                self.assertAlmostEqual(
+                    harmonic, run["metrics"]["average_fps"], delta=0.6
+                )
 
 
 class WithinAFlight(unittest.TestCase):
@@ -176,14 +178,18 @@ class Places(unittest.TestCase):
     def test_the_opening_pair(self):
         result = pair("Max 32", "Far Horizon")
         self.assertEqual(result["verdict"], "tie")
-        settled = {n: w["lead"] for n, w in zip(STRETCHES, result["where"]) if w["sure"]}
+        settled = {
+            n: w["lead"] for n, w in zip(STRETCHES, result["where"]) if w["sure"]
+        }
         self.assertEqual(
             settled, {"beach": -3.9, "village": -3.6, "open bay": 3.9, "west bay": 3.2}
         )
 
     def test_leads_are_relative_so_they_cancel(self):
         for result in library()["pairs"].values():
-            self.assertAlmostEqual(sum(w["lead"] for w in result["where"]), 0, delta=0.4)
+            self.assertAlmostEqual(
+                sum(w["lead"] for w in result["where"]), 0, delta=0.4
+            )
 
 
 if __name__ == "__main__":

@@ -18,7 +18,9 @@ def entries():
 
 @lru_cache(maxsize=1)
 def library():
-    return build([e for e in entries() if e["bundle"].get("workload_id") == WORKLOAD_ID])
+    return build(
+        [e for e in entries() if e["bundle"].get("workload_id") == WORKLOAD_ID]
+    )
 
 
 def setup(name):

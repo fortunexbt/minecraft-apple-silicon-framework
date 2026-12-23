@@ -18,7 +18,9 @@ class Words(unittest.TestCase):
             there, back = self.words(a, b), self.words(b, a)
             self.assertEqual(there["body"].split(". ")[0], back["body"].split(". ")[0])
         faster = self.words("Max 32", "Control 8007")["title"]
-        self.assertEqual(faster, "Control 8007 is faster than Max 32, and the gap is real.")
+        self.assertEqual(
+            faster, "Control 8007 is faster than Max 32, and the gap is real."
+        )
 
     def test_tie_that_trades_places_says_who_gains_where(self):
         words = self.words("Max 32", "Far Horizon")
@@ -42,7 +44,9 @@ class Words(unittest.TestCase):
 
     def test_places(self):
         self.assertEqual(places(["beach"]), "beach")
-        self.assertEqual(places(["beach", "village", "turn"]), "beach, village and turn")
+        self.assertEqual(
+            places(["beach", "village", "turn"]), "beach, village and turn"
+        )
 
 
 class FromTheIndex(unittest.TestCase):

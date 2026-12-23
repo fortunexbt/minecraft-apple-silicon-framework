@@ -100,12 +100,20 @@ def say(a, b, result):
     if tie:
         traded = sure(result["where"], 1) and sure(result["where"], -1)
         title = f"{a['name']} and {b['name']} tie" + (
-            " on average, but trade places on the way." if traded else ". Pick the picture you like."
+            " on average, but trade places on the way."
+            if traded
+            else ". Pick the picture you like."
         )
-        close = "less than a relaunch can move" if gap <= 3 else "under the 5 I count as a tie"
+        close = (
+            "less than a relaunch can move"
+            if gap <= 3
+            else "under the 5 I count as a tie"
+        )
         body = f"{own}They average {gap:.1f} FPS apart, {close}. {where}"
     elif result["verdict"] == "real":
-        title = f"{faster['name']} is faster than {slower['name']}, and the gap is real."
+        title = (
+            f"{faster['name']} is faster than {slower['name']}, and the gap is real."
+        )
         body = (
             f"{own}{faster['name']} leads by {gap:.1f} FPS. With launch-to-launch luck counted, the true gap "
             f"is between {low:.1f} and {high:.1f}. {where}"

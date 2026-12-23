@@ -18,7 +18,9 @@ from record_terminal import game  # noqa: E402
 
 def snapshot(folder):
     return {
-        str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*") if p.is_file()
+        str(p.relative_to(folder)): p.read_bytes()
+        for p in folder.rglob("*")
+        if p.is_file()
     }
 
 
@@ -47,7 +49,9 @@ class TryAndRollback(unittest.TestCase):
         options = (self.copy / ".minecraft/options.txt").read_text()
         self.assertIn("renderDistance:32", options)
         self.assertIn("simulationDistance:6", options)
-        scale = json.loads((self.copy / ".minecraft/config/renderscale.json5").read_text())
+        scale = json.loads(
+            (self.copy / ".minecraft/config/renderscale.json5").read_text()
+        )
         self.assertEqual(scale["scale"], 0.5)
         self.assertIn(["View distance", "12 chunks", "32 chunks"], result["changes"])
 
@@ -83,7 +87,9 @@ class TryAndRollback(unittest.TestCase):
         env = {**os.environ, "HOME": str(self.home), "PYTHONPATH": str(ROOT)}
         env |= {"TERM": "xterm-256color"}
         command = [sys.executable, "-m", "silicon_shader", *map(str, args)]
-        process = subprocess.Popen(command, stdin=side, stdout=side, stderr=side, env=env)
+        process = subprocess.Popen(
+            command, stdin=side, stdout=side, stderr=side, env=env
+        )
         os.close(side)
         stuck = threading.Timer(90, process.kill)
         stuck.start()
@@ -112,14 +118,25 @@ class TryAndRollback(unittest.TestCase):
 
     def test_leaving_changes_nothing(self):
         before = snapshot(self.source)
-        code, text = self.terminal("try", "--index", self.index, "--copy", self.copy, keys=b"q")
+        code, text = self.terminal(
+            "try", "--index", self.index, "--copy", self.copy, keys=b"q"
+        )
         self.assertEqual((code, self.copy.exists()), (0, False))
         self.assertIn("Nothing was changed", text)
         self.assertEqual(snapshot(self.source), before)
 
     def test_pipes_get_json(self):
-        command = [sys.executable, "-m", "silicon_shader", "compare", "max-32", "far-horizon"]
-        run = subprocess.run([*command, "--index", self.index], capture_output=True, text=True, cwd=ROOT)
+        command = [
+            sys.executable,
+            "-m",
+            "silicon_shader",
+            "compare",
+            "max-32",
+            "far-horizon",
+        ]
+        run = subprocess.run(
+            [*command, "--index", self.index], capture_output=True, text=True, cwd=ROOT
+        )
         self.assertEqual(json.loads(run.stdout)["verdict"], "tie")
 
 

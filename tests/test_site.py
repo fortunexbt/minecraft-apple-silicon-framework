@@ -26,9 +26,15 @@ class Page(HTMLParser):
         if tag == "img":
             self.images.append(attributes)
         links = [attributes.get("src"), attributes.get("href")]
-        links += [part.split()[0] for part in (attributes.get("srcset") or "").split(", ") if part]
+        links += [
+            part.split()[0]
+            for part in (attributes.get("srcset") or "").split(", ")
+            if part
+        ]
         self.assets += [
-            link for link in links if link and not re.match(r"https?:|#|data:|\./$", link)
+            link
+            for link in links
+            if link and not re.match(r"https?:|#|data:|\./$", link)
         ]
 
 
@@ -49,7 +55,7 @@ class BuiltSite(unittest.TestCase):
     def test_the_first_screen_is_a_result_before_any_script(self):
         first = self.html.split('id="choose"')[0]
         self.assertIn("Max 32 tie on average, but trade places on the way.", first)
-        self.assertIn("<td data-a=\"fps\">98.5</td>", first)
+        self.assertIn('<td data-a="fps">98.5</td>', first)
         self.assertEqual(first.count("<li class="), 7)
         self.assertEqual(first.count(" sure'"), 4)
         self.assertRegex(first, r'data-path="a.line" d="M0 [\d.]+')
@@ -75,10 +81,19 @@ class BuiltSite(unittest.TestCase):
         for tag in re.findall(r"<(?:script|link|img|source|iframe)[^>]*>", self.html):
             if "canonical" not in tag:
                 self.assertNotIn("http", tag)
-        self.assertNotRegex(self.script + (self.out / "style.css").read_text(), r"url\(['\"]?http|fetch\(")
+        self.assertNotRegex(
+            self.script + (self.out / "style.css").read_text(),
+            r"url\(['\"]?http|fetch\(",
+        )
 
     def test_no_dynamic_html_injection(self):
-        for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
+        for forbidden in (
+            "innerHTML",
+            "outerHTML",
+            "insertAdjacentHTML",
+            "document.write",
+            "eval(",
+        ):
             self.assertNotIn(forbidden, self.script)
 
     def test_noscript_fallback_points_at_the_data(self):
@@ -87,7 +102,14 @@ class BuiltSite(unittest.TestCase):
     def test_the_index_keeps_the_fields_older_copies_of_the_cli_read(self):
         index = json.loads((self.out / "data.json").read_text())
         for entry in index["entries"]:
-            for key in ("digest", "metadata", "runs", "evidence", "benchmark", "status"):
+            for key in (
+                "digest",
+                "metadata",
+                "runs",
+                "evidence",
+                "benchmark",
+                "status",
+            ):
                 self.assertIn(key, entry)
 
     def test_recorded_terminal_holds_no_private_path(self):
@@ -104,7 +126,9 @@ class BuiltSite(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_the_arithmetic_behind_the_page(self):
         result = subprocess.run(
-            ["node", "--test", str(ROOT / "tests/model.test.mjs")], capture_output=True, text=True
+            ["node", "--test", str(ROOT / "tests/model.test.mjs")],
+            capture_output=True,
+            text=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

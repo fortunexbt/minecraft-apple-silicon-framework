@@ -84,7 +84,13 @@ def changes(before, after):
     if before["shader"] == after["shader"]:
         for name in sorted(set(old) | set(new)):
             if old.get(name) != new.get(name):
-                rows.append([property_name(name), old.get(name, "default"), new.get(name, "default")])
+                rows.append(
+                    [
+                        property_name(name),
+                        old.get(name, "default"),
+                        new.get(name, "default"),
+                    ]
+                )
     else:
         for name in sorted(set(new) - set(old) - {"profile"}):
             rows.append([property_name(name), "not set", str(new[name])])
@@ -102,7 +108,9 @@ def describe(side):
     distance = f"{settings['render_distance']} chunks"
     if lod:
         distance += f" plus distant terrain to {lod}"
-    return f"{shader_name(side['shader'])}, {distance}, {settings['scale'] * 100:g}% scale"
+    return (
+        f"{shader_name(side['shader'])}, {distance}, {settings['scale'] * 100:g}% scale"
+    )
 
 
 def _launch(flight, digest):
@@ -159,7 +167,10 @@ def build(entries):
                 "digest": bundle["content_digest"],
                 "control": control,
                 "tracks": [
-                    {"average": round(f.average, 3), "fps": [round(x, 2) for x in f.fps]}
+                    {
+                        "average": round(f.average, 3),
+                        "fps": [round(x, 2) for x in f.fps],
+                    }
                     for f in (candidate, baseline)
                 ],
                 "changes": changes(metadata["baseline"], metadata["candidate"]),
@@ -169,7 +180,12 @@ def build(entries):
         [[f.average for f, _, _ in runs] for runs in controls.values()]
     )
     local = stretch_noise([[f for f, _, _ in runs] for runs in controls.values()])
-    noises = {"sd": noise[0], "df": noise[1], "stretch_sd": local[0], "stretch_df": local[1]}
+    noises = {
+        "sd": noise[0],
+        "df": noise[1],
+        "stretch_sd": local[0],
+        "stretch_df": local[1],
+    }
     # A control flown more than once is a setup in its own right, and the best measured.
     for control, runs in controls.items():
         if len(runs) > 1:
@@ -187,7 +203,9 @@ def build(entries):
     pairs = {}
     for i, a in enumerate(setups):
         for b in setups[i + 1 :]:
-            result = between(*({**s, "flights": flights.get(s["id"])} for s in (a, b)), noises)
+            result = between(
+                *({**s, "flights": flights.get(s["id"])} for s in (a, b)), noises
+            )
             if result:
                 pairs[a["id"] + ":" + b["id"]] = result
 

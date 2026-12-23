@@ -326,9 +326,17 @@ def compare_setups(args):
     entries, noise = trial.setups(args.index)
     if not args.b and (args.json or not ui.interactive()):
         raise ValueError("Name two setups: " + ", ".join(e["slug"] for e in entries))
-    a = trial.pick(entries, args.a) if args.a else ui.choose_setup(entries, "First setup")
+    a = (
+        trial.pick(entries, args.a)
+        if args.a
+        else ui.choose_setup(entries, "First setup")
+    )
     rest = [e for e in entries if e is not a]
-    b = trial.pick(entries, args.b) if args.b else ui.choose_setup(rest, "Against which?")
+    b = (
+        trial.pick(entries, args.b)
+        if args.b
+        else ui.choose_setup(rest, "Against which?")
+    )
     result = trial.compare(a, b, noise)
     if args.json or not sys.stdout.isatty():
         return result

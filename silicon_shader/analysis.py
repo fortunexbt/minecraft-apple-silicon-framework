@@ -36,7 +36,15 @@ STUTTER_NEIGHBOURS = 15
 # I also tried 14 and 21: the same places lead, but a stretch strays more between launches
 # (0.5 FPS at 7, 0.8 at 14, 1.1 at 21) and most of them stop being settled.
 # Names come from projecting the ground track into the shared photo.
-STRETCHES = ("beach", "village", "waterline", "turn", "open bay", "west bay", "west end")
+STRETCHES = (
+    "beach",
+    "village",
+    "waterline",
+    "turn",
+    "open bay",
+    "west bay",
+    "west end",
+)
 STRETCH_BINS = BINS // len(STRETCHES)
 
 # Two-sided 95% Student t. Launch repeats are few, so 1.96 would be far too narrow.
@@ -164,7 +172,8 @@ def difference(plus, minus):
 
 def stretches(along):
     return [
-        statistics.fmean(along[i : i + STRETCH_BINS]) for i in range(0, BINS, STRETCH_BINS)
+        statistics.fmean(along[i : i + STRETCH_BINS])
+        for i in range(0, BINS, STRETCH_BINS)
     ]
 
 
@@ -248,7 +257,10 @@ def audit(flights):
             cells += len(result)
             for size, score in planted.items():
                 for k in range(len(STRETCHES)):
-                    start, end = k * TICKS // len(STRETCHES), (k + 1) * TICKS // len(STRETCHES)
+                    start, end = (
+                        k * TICKS // len(STRETCHES),
+                        (k + 1) * TICKS // len(STRETCHES),
+                    )
                     slowed = [
                         1000 / (1000 / ms - size) if start <= tick < end else ms
                         for tick, ms in zip(test.ticks, test.intervals)

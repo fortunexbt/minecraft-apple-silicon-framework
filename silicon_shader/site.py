@@ -106,7 +106,9 @@ def pair_of(library, a, b):
 
 
 def picture(setup, side):
-    alt = escape(f"{setup['name']}: a player on the sand above a flooded desert village. {setup.get('look', '')}")
+    alt = escape(
+        f"{setup['name']}: a player on the sand above a flooded desert village. {setup.get('look', '')}"
+    )
     if not setup.get("file"):
         return f'<img data-picture="{side}" src="{escape(setup["screenshot"])}" alt="{alt}" decoding="async">'
     base = f"assets/frames/{setup['file']}"
@@ -199,7 +201,11 @@ def recipes(library):
         )
         links = "".join(
             f"<a href='{escape(s[key])}'>{label}</a>"
-            for key, label in (("recipe", "Recipe"), ("evidence", "Every frame time"), ("screenshot", "Original capture"))
+            for key, label in (
+                ("recipe", "Recipe"),
+                ("evidence", "Every frame time"),
+                ("screenshot", "Original capture"),
+            )
             if s.get(key)
         )
         run = s["launches"][0]
@@ -224,14 +230,18 @@ def earlier(entries):
 
 
 def fields(library, prompt):
-    a, b = (next(s for s in library["setups"] if s["id"] == i) for i in library["opening"])
+    a, b = (
+        next(s for s in library["setups"] if s["id"] == i) for i in library["opening"]
+    )
     result, run_a, run_b = pair_of(library, a, b)
     values = {
         "title": result["title"],
         "body": result["body"],
         "data": json.dumps(library, separators=(",", ":")).replace("<", "\\u003c"),
         "prompt": escape(prompt),
-        "stretches": stretch_strip(result, f"{a['id']}:{b['id']}" not in library["pairs"]),
+        "stretches": stretch_strip(
+            result, f"{a['id']}:{b['id']}" not in library["pairs"]
+        ),
         "sky": b["sky"],
         "sea": b["sea"],
     }
@@ -240,7 +250,9 @@ def fields(library, prompt):
             f"{side}.{key}": escape(str(setup[key]))
             for key in ("name", "what", "sky", "sea")
         }
-        values |= {f"{side}.{key}": str(run[key]) for key in ("fps", "worst", "band", "line")}
+        values |= {
+            f"{side}.{key}": str(run[key]) for key in ("fps", "worst", "band", "line")
+        }
         values[f"{side}.tiny"] = setup.get("tiny", "")
         values[f"{side}.picture"] = picture(setup, side)
     return values
@@ -254,11 +266,14 @@ def build(output):
             raise ValueError("Build into a new folder or over an earlier build")
         shutil.rmtree(output)
     shutil.copytree(
-        SITE, output, ignore=shutil.ignore_patterns("*-tiny.webp", "pictures.json", "terminal.html")
+        SITE,
+        output,
+        ignore=shutil.ignore_patterns("*-tiny.webp", "pictures.json", "terminal.html"),
     )
     registry.build(ROOT / "contributions", output / "data.json")
     entries = [
-        json.loads(p.read_text()) for p in sorted((ROOT / "contributions").glob("*.json"))
+        json.loads(p.read_text())
+        for p in sorted((ROOT / "contributions").glob("*.json"))
     ]
     library = assemble(entries)
     prompt = re.search(
