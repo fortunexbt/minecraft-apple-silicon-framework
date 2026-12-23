@@ -45,7 +45,7 @@ jobs:
       - run: ruff check silicon_shader tests scripts --select F
       - run: ruff format silicon_shader tests scripts --check
   browser:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +53,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m silicon_shader.site _site
-      - run: npm install --no-save playwright@1.66.1 && npx playwright install chromium webkit
+      - run: npm install --no-save playwright@1.66.1 && npx playwright install --with-deps chromium webkit
       - run: mkdir shots && node tests/browser.mjs _site shots
       - uses: actions/upload-artifact@v7
         if: always()
