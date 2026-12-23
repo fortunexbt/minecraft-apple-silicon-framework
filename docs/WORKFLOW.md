@@ -1,6 +1,6 @@
 # Try a shader setup
 
-Use [the agent prompt](../agents/START.md) for the guided path. These are the same steps by hand. Install the CLI using the [README](../README.md#get-started).
+Use [the agent prompt](../agents/START.md) for the guided path. These are the same steps by hand. Install the CLI using the [README](../README.md#try-a-setup-in-a-copy).
 
 ## The short way
 

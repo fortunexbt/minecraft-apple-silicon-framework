@@ -61,7 +61,11 @@ function showPair() {
   const { a, b } = state;
   const result = pairOf(a, b);
   $('verdict').textContent = result?.title || `${a.name} and ${b.name} flew on different Macs.`;
-  $('reason').textContent = result?.body || 'Compare the pictures. Their frame rates say more about the machines than the setups.';
+  // A photo from another spot has no gates, so say why.
+  $('reason').textContent = [
+    result?.body || 'Compare the pictures. Their frame rates say more about the machines than the setups.',
+    ...[a, b].map(s => s.elsewhere && `${s.name}'s picture was taken nearby, so the route isn't drawn on it.`),
+  ].filter(Boolean).join(' ');
   for (const side of ['a', 'b']) {
     const setup = state[side];
     const run = launchOf(side);
@@ -73,8 +77,6 @@ function showPair() {
     document.querySelector(`[data-path="${side}.band"]`).setAttribute('d', run.band);
     document.querySelector(`[data-path="${side}.line"]`).setAttribute('d', run.line);
   }
-  const elsewhere = [a, b].find(s => s.elsewhere);
-  flight.classList.toggle('mismatch', Boolean(elsewhere));
   where = whereNow();
   drawStretches();
   drawGates();
