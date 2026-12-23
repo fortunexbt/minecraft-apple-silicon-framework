@@ -78,7 +78,7 @@ Silicon Shader helps someone choose the best-looking Minecraft their Mac can run
 - Never invent a measurement or a screenshot. Mark anything worked out rather than flown.
 
 - Work in this repository or explicit disposable fixtures. Never mutate a user's live Prism instance, save, options, runtime or accepted fallback. Close the exact instance before copying or changing it; a stale PID or timed-out command is not proof it stopped.
-- Run `python3 -m unittest discover -s tests -v`, which also runs the Node tests and builds the site. Sampler changes also run its synthetic smoke. No actual game/GPU benchmark is part of CI or ordinary implementation verification.
+- Run `python3 -m unittest discover -s tests -v`, which also runs the Node tests and builds the site. CI drives the built page with `tests/browser.mjs` in Chromium and WebKit and keeps the screenshots. Sampler changes also run its synthetic smoke. No actual game/GPU benchmark is part of CI or ordinary implementation verification.
 - Configuration edits require a managed isolated instance and receipt. Preserve full shader properties and correctness fixes. Never silently replace mod/shader versions or launch hooks.
 - Captures must verify instance, actual save folder, dimension, scene, framebuffer, scaling, foreground focus, throttle state, route and visual validity. CPU frame production is not GPU presentation, displayed or generated FPS.
 - `time_ms` in threshold summaries means whole durations of intervals above the threshold. Report absolute >33/50/100 ms separately from local abrupt outliers. Do not sell normal gradual FPS changes as hitches.

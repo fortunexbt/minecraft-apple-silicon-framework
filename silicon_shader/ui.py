@@ -41,7 +41,9 @@ def paint(text, style):
 
 
 def width():
-    return min(shutil.get_terminal_size((92, 30)).columns, 92)
+    # Some terminals report no width at all.
+    columns = shutil.get_terminal_size((92, 30)).columns or 92
+    return max(40, min(columns, 92))
 
 
 def home(path):
