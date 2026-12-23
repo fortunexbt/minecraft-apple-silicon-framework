@@ -268,7 +268,7 @@ drag($('trace'), 'trace', event => {
 });
 // Anywhere else on the picture, a click sends the divider there.
 flight.addEventListener('click', event => {
-  if (!event.target.closest('.deck, .top, .split')) splitAt(event);
+  if (!event.target.closest('.deck, .top, .split, .stutter')) splitAt(event);
 });
 
 function keys(node, move) {

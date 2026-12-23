@@ -43,9 +43,11 @@ PROPERTY_NAMES = {
     "dh_max_horizontal_resolution": "Distant terrain detail",
 }
 
+MOD_NAMES = {"distanthorizons": "Distant Horizons"}
+
 
 def property_name(name):
-    return f"{PROPERTY_NAMES[name]} ({name})" if name in PROPERTY_NAMES else name
+    return PROPERTY_NAMES.get(name, name)
 
 
 def short_name(entry):
@@ -97,7 +99,13 @@ def changes(before, after):
     for name in sorted(set(before["mods"]) | set(after["mods"])):
         old, new = before["mods"].get(name), after["mods"].get(name)
         if old != new:
-            rows.append(["Mod " + name, old or "not installed", new or "removed"])
+            rows.append(
+                [
+                    MOD_NAMES.get(name, name) + " mod",
+                    old or "not installed",
+                    new or "removed",
+                ]
+            )
     return rows
 
 

@@ -59,6 +59,8 @@
     </nav>
   </header>
 
+  <div class="stutter" id="stutter" hidden></div>
+
   <div class="deck" id="deck">
     <div class="verdict" aria-live="polite">
       <h1 id="verdict">{{title}}</h1>
@@ -74,12 +76,12 @@
     <div class="instrument">
       <div class="controls">
         <button type="button" class="play" id="play" aria-label="Play the flight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
-        <fieldset class="aim"><legend>Aim for</legend>
+        <div class="aim" role="radiogroup" aria-label="Aim for"><span class="ask-for" aria-hidden="true">Aim for</span>
           <label><input type="radio" name="target" value="60"><span>60</span></label>
           <label><input type="radio" name="target" value="90" checked><span>90</span></label>
           <label><input type="radio" name="target" value="120"><span>120</span></label>
           <span aria-hidden="true">FPS</span>
-        </fieldset>
+        </div>
         <p class="here" id="here">Each block below is a seventh of the route. A filled block is a lead bigger than launch noise, and its gates in the sky take the same colour.</p>
       </div>
       <div class="trace" id="trace">
@@ -95,7 +97,6 @@
         <ol class="stretches" id="stretches" aria-label="Where on the route each setup gains on the other">{{stretches}}</ol>
         <div class="playhead" id="playhead" role="slider" tabindex="0" aria-label="Position along the flight" aria-valuemin="0" aria-valuemax="21"><span id="clock"></span></div>
       </div>
-      <div class="stutter" id="stutter" hidden></div>
     </div>
   </div>
 </section>
@@ -109,12 +110,12 @@
       <div class="pickers">
         <label>Chip <select id="chip"></select></label>
         <label>Screen <select id="screen"></select></label>
-        <fieldset class="aim"><legend>Hold at least</legend>
+        <div class="aim" role="radiogroup" aria-label="Hold at least"><span class="ask-for" aria-hidden="true">Hold at least</span>
           <label><input type="radio" name="hold" value="60"><span>60</span></label>
           <label><input type="radio" name="hold" value="90" checked><span>90</span></label>
           <label><input type="radio" name="hold" value="120"><span>120</span></label>
           <span aria-hidden="true">FPS</span>
-        </fieldset>
+        </div>
       </div>
     </div>
     <div class="basis" aria-live="polite"><strong id="basis"></strong><p id="basis-why"></p></div>
@@ -131,10 +132,10 @@
       <p>{{trust.rates}}</p>
     </div>
     <figure>
-      <fieldset class="aim count"><legend>Count the noise</legend>
+      <div class="aim count" role="radiogroup" aria-label="Count the noise"><span class="ask-for" aria-hidden="true">Count the noise</span>
         <label><input type="radio" name="count" value="flight"><span>inside the flight</span></label>
         <label><input type="radio" name="count" value="total" checked><span>between launches too</span></label>
-      </fieldset>
+      </div>
       <div class="forest" id="forest"></div>
       <figcaption>Difference in average FPS, with its 95% interval. Shaded: under 5 FPS, which I always call a tie.</figcaption>
     </figure>

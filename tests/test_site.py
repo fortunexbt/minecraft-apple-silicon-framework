@@ -54,7 +54,7 @@ class BuiltSite(unittest.TestCase):
 
     def test_the_first_screen_is_a_result_before_any_script(self):
         first = self.html.split('id="choose"')[0]
-        self.assertIn("Max 32 tie on average, but trade places on the way.", first)
+        self.assertIn("Max 32 tie, then trade places.", first)
         self.assertIn('<td data-a="fps">98.5</td>', first)
         self.assertEqual(first.count("<li class="), 7)
         self.assertEqual(first.count(" sure'"), 4)

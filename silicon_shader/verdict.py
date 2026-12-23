@@ -100,9 +100,7 @@ def say(a, b, result):
     if tie:
         traded = sure(result["where"], 1) and sure(result["where"], -1)
         title = f"{a['name']} and {b['name']} tie" + (
-            " on average, but trade places on the way."
-            if traded
-            else ". Pick the picture you like."
+            ", then trade places." if traded else ". Pick the picture you like."
         )
         close = (
             "less than a relaunch can move"

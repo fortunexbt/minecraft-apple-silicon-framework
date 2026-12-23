@@ -163,7 +163,7 @@ def audit_copy(library):
         text = "No setup has been launched three times yet, so this hasn't been tested."
         return {"audit.same": text, "audit.elsewhere": "", "audit.rows": ""}
     rows = "".join(
-        f"<tr><th scope='row'>{size} FPS</th><td><i style='--share:{found / tried:.3f}'></i>{found} of {tried}</td></tr>"
+        f"<tr><th scope='row'>{size} FPS</th><td><div><i style='--share:{found / tried:.3f}'></i>{found} of {tried}</div></td></tr>"
         for size, found, tried in audit["planted"]
     )
     wrong, blamed = audit["same_flagged"], audit["elsewhere"]

@@ -80,26 +80,25 @@ def session(args, home):
 
 
 def html(text):
-    out, open_span = "", False
+    """Colours and bold as spans, one per run of the same style."""
+    runs, style = [], ""
     for part in re.split(r"(\x1b\[[0-9;]*m)", text):
         code = re.fullmatch(r"\x1b\[([0-9;]*)m", part)
-        if not code:
-            out += escape(part, quote=False)
-            continue
-        if open_span:
-            out += "</span>"
-        rgb = re.fullmatch(r"38;2;(\d+);(\d+);(\d+)", code[1])
-        style = (
-            "color:#%02x%02x%02x" % tuple(map(int, rgb.groups()))
-            if rgb
-            else "font-weight:700"
-        )
-        open_span = code[1] != "0"
-        if open_span:
-            out += f'<span style="{style}">'
-    # Neighbouring chart cells share a colour, so fold their spans together.
-    return re.sub(
-        r'(<span style="([^"]*)">[^<]*)</span>(?=<span style="\2">)', r"\1\0", out
+        if code:
+            rgb = re.fullmatch(r"38;2;(\d+);(\d+);(\d+)", code[1])
+            if rgb:
+                style = "color:#%02x%02x%02x" % tuple(map(int, rgb.groups()))
+            else:
+                style = "font-weight:700" if code[1] == "1" else ""
+        elif part and runs and runs[-1][0] == style:
+            runs[-1][1] += part
+        elif part:
+            runs.append([style, part])
+    return "".join(
+        f'<span style="{style}">{escape(part, quote=False)}</span>'
+        if style
+        else escape(part, quote=False)
+        for style, part in runs
     )
 
 
@@ -118,7 +117,6 @@ def main():
     text += prompt.format(
         f"silicon-shader rollback {escape(shown, quote=False)} --closed"
     ) + html(second)
-    text = re.sub(r'</span>\0<span style="[^"]*">', "", text).replace("\0", "")
     assert folder not in text, "a private path leaked into the recording"
     (ROOT / "site/terminal.html").write_text(text.rstrip() + "\n")
     print(re.sub(r"<[^>]+>", "", text))
