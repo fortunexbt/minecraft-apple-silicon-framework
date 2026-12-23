@@ -25,7 +25,10 @@ from typing import NamedTuple
 TICKS = 420
 BIN_TICKS = 5  # 0.25 s of route
 BINS = TICKS // BIN_TICKS
-BLOCK_BINS = 8  # 2 s; the standard error is flat from here to 4 s on the real pairs
+# Two seconds. At the correlation of the real pairs (0.35 to 0.55 from one bin to the next)
+# this still reads 15 to 25% low, as any block length does over a flight this short.
+# Launch noise is far larger, so no verdict depends on it.
+BLOCK_BINS = 8
 TIE_FPS = 5.0
 STUTTER_NEIGHBOURS = 15
 

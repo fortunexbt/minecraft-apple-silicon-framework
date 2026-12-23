@@ -2,6 +2,17 @@
 
 Use [the agent prompt](../agents/START.md) for the guided path. These are the same steps by hand. Install the CLI using the [README](../README.md#get-started).
 
+## The short way
+
+```sh
+silicon-shader compare max-32 far-horizon
+silicon-shader try max-32
+```
+
+`compare` shows two setups along the recorded flight and says where one gains on the other. `try` copies your Prism instance, changes the settings it can in the copy, checks that the original's settings files still have the same checksums, and prints what is left for you to install. It ends with the exact `rollback` command. Leave the names out to choose from a list. In a pipe, or with `--json`, all three print JSON and ask nothing, so `try` then needs `--closed` to confirm the game is shut.
+
+`try` works with Prism. The steps below do the same thing by hand, and cover other launchers.
+
 ## Inspect and choose
 
 ```sh

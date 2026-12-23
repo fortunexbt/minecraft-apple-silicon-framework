@@ -19,6 +19,7 @@ from .workload import REFERENCE
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
+COUNTS = {2: "two", 3: "three", 4: "four", 5: "five"}
 REPOSITORY = "https://github.com/fortunexbt/minecraft-apple-silicon-framework"
 
 
@@ -129,10 +130,10 @@ def trust_copy(library):
     odds = library["calibration"]
     percent = lambda x: "under 0.1%" if x < 0.001 else f"{x * 100:.0f}%"  # noqa: E731
     return {
-        "trust.launches": f"I launched {escape(control['name'])} {len(averages)} separate times and changed nothing. "
+        "trust.launches": f"I launched {escape(control['name'])} {COUNTS.get(len(averages), len(averages))} times and changed nothing in between. "
         f"It averaged {', '.join(averages[:-1])} and {averages[-1]} FPS.",
-        "trust.lesson": "Every flight has thousands of frames, so its own average looks very certain. Count only that "
-        f"noise and {fooled} of these {len(library['repeats'])} comparisons of a setup with itself look like real "
+        "trust.lesson": "Every flight has thousands of frames, so its own average looks certain. Count only that "
+        f"noise and {fooled} of the {len(library['repeats'])} comparisons of a setup with itself look like real "
         "differences. Relaunching the game moves the number more than anything inside the flight.",
         "trust.rates": f"I simulated {odds['trials']:,} relaunches of an unchanged setup. Counting only the flight "
         f"invents a difference {percent(odds['same']['flight_only'])} of the time. The rule on this page does it "
@@ -219,7 +220,7 @@ def earlier(entries):
     ]
     if not links:
         return ""
-    return f"One older result was flown on a different route, so it isn't compared here: {', '.join(links)}."
+    return f"One older result was flown on a different route, so it isn't compared here. It's {' and '.join(links)}."
 
 
 def fields(library, prompt):
@@ -247,9 +248,10 @@ def fields(library, prompt):
 
 def build(output):
     output = Path(output)
-    if output.resolve() == SITE:
-        raise ValueError("Build into a new folder, not over the site source")
     if output.exists():
+        # Only ever replace something this function made.
+        if output.resolve() == SITE or not (output / "data.json").is_file():
+            raise ValueError("Build into a new folder or over an earlier build")
         shutil.rmtree(output)
     shutil.copytree(
         SITE, output, ignore=shutil.ignore_patterns("*-tiny.webp", "pictures.json", "terminal.html")

@@ -1,51 +1,71 @@
 # Silicon Shader
 
-Minecraft Java shader setups for Apple silicon Macs, each with an in-game screenshot and results measured on one shared scripted flight. A CLI and agent skill try a setup in an isolated copy of your game and roll it back if you don't like it.
+Choose the best-looking Minecraft your Mac can run smoothly, and trust the number.
 
-[![The site comparing two shader setups over the same desert village frame, with their measured FPS and frame times beside them.](site/assets/social-card.jpg)](https://fortunexbt.github.io/minecraft-apple-silicon-framework/)
+[![Two shader setups split down the middle of the same desert bay. White and yellow gates trace the recorded flight through the sky, coloured by which setup gains there, above a strip that names each stretch of the route.](docs/images/first-screen.jpg)](https://fortunexbt.github.io/minecraft-apple-silicon-framework/)
 
-## Try it
+[Open the site](https://fortunexbt.github.io/minecraft-apple-silicon-framework/) to drag between two shader setups, scrub the same 21 second flight through both, and see where on the route each one gains.
 
-Browse and compare setups at [fortunexbt.github.io/minecraft-apple-silicon-framework](https://fortunexbt.github.io/minecraft-apple-silicon-framework/). Every standard-route setup posed for the same frame, so you can drag a divider between two of them and read their FPS and frame times side by side.
+## What it tells you
 
-To try one on your Mac, give [the starter prompt](agents/START.md) to a coding agent with shell access, such as Codex or Claude Code. It reads your launcher and mods, then tests a compatible recipe in a copy so your worlds and settings stay as they are.
+Two setups can average the same frame rate and still behave differently. Max 32 and Far Horizon are 0.1 FPS apart over the whole flight. Far Horizon gains 3.9 FPS over the beach and 3.6 over the village. Max 32 gains 3.9 over the open bay and 3.2 over the west bay.
 
-Or use the CLI yourself. It needs Python 3.10+ and has no runtime dependencies. Clone outside Desktop and Documents, because iCloud sync corrupts `.git`.
+Every frame of a flight is placed on the route by its game tick, so the two flights can be compared at the same spot. The route is cut into seven stretches, and a stretch counts only if its gap differs from the flight's average gap by more than relaunching the game can explain. The intervals hold for all seven stretches at once, 95% of the time.
+
+I tested that by trying to fool it:
+
+| Test, on three launches of one unchanged setup | Result |
+|---|---|
+| Stretches flagged when nothing changed | 0 of 42 |
+| 3 FPS slowdown hidden in one stretch, found there | 9 of 42 |
+| 4 FPS | 21 of 42 |
+| 5 FPS | 35 of 42 |
+| 6 FPS | 39 of 42 |
+| Stretches blamed that I hadn't slowed | 0 |
+
+Averages get the same treatment. Relaunching one setup moved its average by up to 1.9 FPS, and gaps under 5 FPS are always called ties.
+
+## Try a setup in a copy
+
+You need Python 3.10 and nothing else. Clone outside Desktop and Documents, because iCloud sync corrupts `.git`.
 
 ```sh
 git clone https://github.com/fortunexbt/minecraft-apple-silicon-framework.git
 cd minecraft-apple-silicon-framework
-python3 -m venv .venv && . .venv/bin/activate
-python -m pip install .
-silicon-shader discover
-silicon-shader challenge find --this-mac
+python3 -m venv .venv && .venv/bin/pip install .
+.venv/bin/silicon-shader try
 ```
 
-[docs/WORKFLOW.md](docs/WORKFLOW.md) covers trying a setup and rolling it back. Prism has the most direct support, and other launchers work through an explicit game directory.
+![The try command in a terminal: the setup's frame times along the route next to its control flight, the settings it changed, and the rollback command.](docs/images/try.png)
 
-## Run the site locally
+`try` lists the setups, copies your Prism instance, changes the settings in the copy and checks that your own game's settings files are untouched. It ends with the command that puts the copy back. It never launches Minecraft, downloads mods or uploads anything. If a setup needs a different shader pack or mod, it tells you which.
 
-The site is static and reads an index generated from accepted submissions.
+`silicon-shader compare max-32 far-horizon` prints the comparison from the site. Both print JSON in a pipe.
+
+You can also hand [the starter prompt](agents/START.md) to a coding agent with shell access. [docs/WORKFLOW.md](docs/WORKFLOW.md) has the same steps by hand, including other launchers.
+
+## What the numbers leave out
+
+- They come from one Mac, a base M4 MacBook Pro with 10 CPU cores, 10 GPU cores and 24 GiB. The site says when it is working out a number for another Mac and when nobody has flown one.
+- Each shared setup has flown once, next to its own control flight. Launch noise comes from three launches of that control. A second flight could prove a finding wrong.
+- They time how fast the game produces frames on the CPU side, with a 120 FPS cap. That can differ from what the display shows.
+- They're self-reported. The checks catch a wrong route, world or edited file, but nobody has reproduced the runs independently.
+- Bedrock, Intel Macs, iPhone, iPad and Windows aren't covered.
+
+Every frame time is in [contributions/](contributions/). [docs/FAIRNESS.md](docs/FAIRNESS.md) explains the comparison rules, [docs/WORKLOAD.md](docs/WORKLOAD.md) the flight, and [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) the older campaign. The Wide View recipe's own result was flown on an earlier route and stays separate.
+
+## Work on it
 
 ```sh
-python3 -m silicon_shader.registry contributions site/data.json
-python3 -m http.server 8000 --directory site
+python3 -m silicon_shader.site _site
+python3 -m http.server 8000 --directory _site
+python3 -m unittest discover -s tests -v
 ```
 
-## What the numbers mean
-
-Results come from a base M4 MacBook Pro (10 CPU and 10 GPU cores, 24 GiB) flying [the shared seeded route](docs/WORKLOAD.md). Each setup is one matched pair, a baseline and a candidate flown back to back on that route. The metric is CPU frame production, which can differ from the FPS your display shows. Run-to-run noise is about 1 to 3 FPS, so gaps under 5 FPS are ties. Entries are self-reported and unaudited, and no other Mac has current results yet. The [hardware list](docs/HARDWARE.md) names every Apple silicon Mac, which doesn't mean each was tested.
-
-Each accepted run lives as a JSON bundle in [contributions/](contributions/), and [docs/FAIRNESS.md](docs/FAIRNESS.md) explains how to compare them. The older campaign is in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) and `evidence/`. The M4 Wide View recipe was measured on an earlier route and isn't comparable with the rest.
-
-The CLI only writes to an isolated managed copy. It never launches Minecraft, installs arbitrary mods or uploads anything while tuning. Automatic measurement needs an agent that can drive the game (chat commands, F2, window focus) with macOS Accessibility permission. Without that you still get the setup, reported as unmeasured. It doesn't cover Bedrock, Intel Macs, iPhone, iPad or Windows.
-
-## Contributing
-
-Read [AGENTS.md](AGENTS.md) first and run `python3 -m unittest discover -s tests -v`. Sampler changes also run `./sampler/smoke.sh`. To share a measured setup, see [docs/CHALLENGE.md](docs/CHALLENGE.md). Data-only submissions that validate merge automatically, and recipe or tool changes get reviewed.
+Read [AGENTS.md](AGENTS.md) first. To share a flight from your own Mac, see [docs/CHALLENGE.md](docs/CHALLENGE.md). Submissions that only add data merge once they validate.
 
 ## Licence
 
-Original code is [MIT](LICENSE). Mods, shaders, the Faithful 32x textures in the screenshots and the site font are credited in [THIRD_PARTY.md](THIRD_PARTY.md). This is an independent project, not affiliated with Apple or Prism.
+The code is [MIT](LICENSE). Mods, shaders, the Faithful 32x textures in the screenshots and the B612 font are credited in [THIRD_PARTY.md](THIRD_PARTY.md). This project isn't affiliated with Apple or Prism.
 
 **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**

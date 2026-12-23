@@ -1,7 +1,9 @@
 """The terminal interface for `try` and `rollback`. Standard library only."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import textwrap
@@ -122,25 +124,45 @@ def setup_view(entry):
     return lines + wrapped(gap_words(entry))
 
 
-def key():
+KEYS = {
+    "\x1b[A": "up", "\x1bOA": "up", "k": "up",
+    "\x1b[B": "down", "\x1bOB": "down", "j": "down",
+    "\r": "enter", "\n": "enter",
+    "\x1b": "quit", "q": "quit", "\x04": "quit",
+}  # fmt: skip
+typed_ahead = []
+
+
+@contextmanager
+def keyboard():
+    """Yields a function that waits for one key. Keys typed early are kept, even for the next list."""
     import termios
     import tty
 
     fd = sys.stdin.fileno()
     saved = termios.tcgetattr(fd)
+
+    def key():
+        if not typed_ahead:
+            typed = os.read(fd, 64).decode(errors="ignore") or "q"
+            typed_ahead.extend(re.findall(r"\x1b(?:[\[O].)?|[^\x1b]", typed))
+        return KEYS.get(typed_ahead.pop(0))
+
     try:
-        tty.setcbreak(fd)
-        first = os.read(fd, 8)
+        # The default way in would discard anything already typed.
+        tty.setcbreak(fd, termios.TCSADRAIN)
+        yield key
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, saved)
-    names = {b"\x1b[A": "up", b"\x1b[B": "down", b"\x1bOA": "up", b"\x1bOB": "down"}
-    names |= {b"\r": "enter", b"\n": "enter", b"k": "up", b"j": "down"}
-    names |= {b"q": "quit", b"\x1b": "quit", b"": "quit"}
-    return names.get(first, first.decode(errors="ignore"))
 
 
 def menu(title, items, row, detail=lambda item: []):
     """An arrow-key list that redraws in place and leaves its last state behind."""
+    with keyboard() as key:
+        return _menu(key, title, items, row, detail)
+
+
+def _menu(key, title, items, row, detail):
     at, drawn = 0, 0
     sys.stdout.write("\x1b[?25l")
     try:
@@ -186,8 +208,9 @@ def choose_source(instances):
 
 def confirm(question):
     print(f"\n  {question} " + paint("Enter to go ahead, q to leave", "quiet"), flush=True)
-    if key() != "enter":
-        raise Quit
+    with keyboard() as key:
+        if key() != "enter":
+            raise Quit
 
 
 def rows(changes, style):

@@ -633,7 +633,8 @@ def main():
         subprocess.SubprocessError,
     ) as e:
         message = "Missing field " + str(e) if isinstance(e, KeyError) else str(e)
-        if sys.stderr.isatty() and "--json" not in sys.argv:
+        person = sys.argv[1:2] in (["try"], ["compare"], ["rollback"])
+        if person and sys.stderr.isatty() and "--json" not in sys.argv:
             print(ui.paint("  " + message, "late"), file=sys.stderr)
         else:
             print(json.dumps({"ok": False, "error": message}), file=sys.stderr)

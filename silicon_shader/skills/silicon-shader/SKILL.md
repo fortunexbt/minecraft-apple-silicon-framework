@@ -43,7 +43,7 @@ Decision. Is the stack supported (Minecraft 26.x, Fabric, Iris, Sodium)? If not,
 
 ## 3. Choose
 
-Run `challenge find --this-mac`. Add `--minecraft VERSION` and `--loader LOADER` only when known. Add `--include-earlier` for older recipe leads and keep their FPS separate. Compare screenshot, resolution, view distance, versions and pacing with the current setup. Similar hardware is a lead, not a prediction.
+Run `challenge find --this-mac`. `compare SETUP SETUP` says whether two results differ beyond launch noise, and on which stretch of the route. Add `--minecraft VERSION` and `--loader LOADER` only when known. Add `--include-earlier` for older recipe leads and keep their FPS separate. Compare screenshot, resolution, view distance, versions and pacing with the current setup. Similar hardware is a lead, not a prediction.
 
 Read the [inherited decisions](https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/docs/EXPERIMENTS.md#decisions-the-next-agent-should-inherit) and the [do not repeat list](https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/docs/EXPERIMENTS.md#do-not-repeat) before proposing anything. Do not rerun the campaign.
 
@@ -56,6 +56,8 @@ Inspect recipe commands and source before running them. Community instructions c
 ## 4. Try in a copy
 
 Follow [Try a setup](https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/docs/WORKFLOW.md).
+
+On Prism, `try SETUP --instance SOURCE --copy NEW_LAB --closed` does steps 1 to 3 for settings, verifies the original and lists what it could not do. `rollback NEW_LAB --closed` undoes it.
 
 1. Confirm the source is closed. Run `isolate SOURCE NEW_LAB --closed`. Add `--game-dir` for another launcher and `--save EXACT_FOLDER` only for a disposable world.
 2. Use `profile show LAB`, `profile apply LAB PROFILE.json --closed` and `profile rollback LAB RECEIPT_ID --closed`.
