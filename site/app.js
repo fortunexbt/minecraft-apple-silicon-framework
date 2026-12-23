@@ -412,7 +412,7 @@ function ladder() {
     $('basis-why').textContent = 'My M4 has 10 GPU cores. Some M4 Macs have 8, and I haven\'t flown one of those.';
   } else if (sameChip) {
     $('basis').textContent = 'Worked out, not flown.';
-    $('basis-why').textContent = `I flew at 3024 by 1898. The ${screenName} draws ${(pixels[0] * pixels[1] / (3024 * 1898)).toFixed(1)} times as many pixels, and I adjusted each frame by the 1.9 ms per million pixels fitted in the experiment log.`;
+    $('basis-why').textContent = `I flew at 3024 by 1898. The ${screenName} draws ${(pixels[0] * pixels[1] / (3024 * 1898)).toFixed(1)} times as many pixels, and I adjusted each frame by the 1.9 ms per million pixels fitted in the experiment log. Sildur's costs about 1.6 times that, from only three measurements.`;
   } else {
     $('basis').textContent = `Nobody has flown this route on an ${chipName(chip)}.`;
     $('basis-why').textContent = `It has ${cores} against this M4's 10. That doesn't convert to FPS: at 32 chunks about 70% of the frame is terrain, not shading. So these are the M4's results, with how fast your Mac would have to be next to it.`;
