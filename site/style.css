@@ -300,6 +300,7 @@ dialog h2 { font-size: 1.375rem; }
   .runs tbody th { padding: 3px 0; }
   .runs thead th { padding-left: 10px; }
   .runs td { font-size: 1.125rem; padding-left: 10px; }
+  .runs button { flex-wrap: wrap; gap: 0 10px; }
   .playhead { bottom: 36px; }
   .trace { --strip: 80px; height: calc(84px + var(--strip)); }
   .stretches li { padding: 46px 0 0 3px; font-size: .6875rem; line-height: 1.3; letter-spacing: -.03em; }
