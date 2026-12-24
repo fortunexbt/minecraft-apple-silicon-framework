@@ -1,1057 +1,533 @@
-'use strict';
+import { PHOTO, estimate, gate, holds, project, pose, spring } from './model.js';
 
-const byId = id => document.getElementById(id);
-const repo = 'https://github.com/fortunexbt/minecraft-apple-silicon-framework';
-const standardWorkloadId = 'silicon-shader-overworld-v1';
-const pageSize = 24;
-let entries = [];
-let loadFailed = false;
-let visibleStandardCount = pageSize;
-let visibleEarlierCount = pageSize;
+const $ = id => document.getElementById(id);
+const all = (selector, root = document) => [...root.querySelectorAll(selector)];
+const library = JSON.parse($('library').textContent);
+const setups = new Map(library.setups.map(s => [s.id, s]));
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const TICKS = 420;
+const SVG = 'http://www.w3.org/2000/svg';
 
-function node(tag, text, attrs = {}) {
-  const el = document.createElement(tag);
-  if (text !== undefined) el.textContent = text;
-  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-  return el;
-}
+const state = { a: null, b: null, split: 50, tick: 200, target: 90, playing: false };
+const flight = $('flight');
 
-function asText(value, fallback = '') {
-  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
-}
-
-function finite(value) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function formatNumber(value, digits = 1) {
-  const parsed = finite(value);
-  return parsed === null ? '—' : parsed.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits });
-}
-
-function titleCase(value) {
-  return asText(value, 'Unknown').replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
-}
-
-function hardware(entry) {
-  return entry.metadata && entry.metadata.hardware ? entry.metadata.hardware : {};
-}
-
-function isStandardEntry(entry) {
-  return entry.workload_id === standardWorkloadId;
-}
-
-function workloadLabel(entry) {
-  if (isStandardEntry(entry)) return 'Standard route';
-  if (entry.benchmark === 'Earlier route' || !entry.workload_id) return 'Earlier route, not comparable';
-  return 'Unknown route, not comparable';
-}
-
-function standardEntries() {
-  return entries.filter(isStandardEntry);
-}
-
-function earlierEntries() {
-  return entries.filter(entry => !isStandardEntry(entry));
-}
-
-function settings(entry, phase = 'candidate') {
-  const metadata = entry.metadata || {};
-  const config = metadata[phase] || {};
-  return config.settings || {};
-}
-
-function shaderName(entry) {
-  const shader = (entry.metadata && entry.metadata.candidate && entry.metadata.candidate.shader) || {};
-  const name = titleCase(asText(shader.name, 'Shader setup'));
-  const version = asText(shader.version);
-  return version ? name + ' ' + version : name;
-}
-
-function setupTitle(entry) {
-  const presentation = entry.presentation || {};
-  if (typeof presentation.title === 'string' && presentation.title.trim()) return presentation.title.trim();
-  const chip = hardware(entry);
-  return shaderName(entry) + ', ' + titleCase(asText(chip.family, 'Apple Silicon')) + ' ' + titleCase(asText(chip.tier, ''));
-}
-
-function githubProfile(handle, minecraftProfile) {
-  const valid = /^[A-Za-z0-9-]{1,39}$/.test(handle || '');
-  const safeHandle = valid ? handle : 'unknown';
-  const link = valid
-    ? node('a', undefined, {
-      class: 'contributor',
-      href: 'https://github.com/' + encodeURIComponent(safeHandle),
-      target: '_blank',
-      rel: 'noopener noreferrer'
-    })
-    : node('span', undefined, { class: 'contributor' });
-  let skin = typeof minecraftProfile === 'string' && /^(?:[A-Za-z0-9_]{3,16}|[a-fA-F0-9]{32}|[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12})$/.test(minecraftProfile);
-  const defaultFace = 'https://mc-heads.net/avatar/MHF_Steve/64';
-  const avatar = node('span', safeHandle.slice(0, 2).toUpperCase(), { class: 'avatar skin-avatar', 'aria-hidden': 'true' });
-  const image = node('img', undefined, {
-    src: skin ? 'https://mc-heads.net/avatar/' + encodeURIComponent(minecraftProfile) + '/64' : defaultFace,
-    alt: '',
-    loading: 'lazy',
-    decoding: 'async',
-    referrerpolicy: 'no-referrer',
-    width: '38',
-    height: '38'
-  });
-  image.addEventListener('error', () => {
-    if (skin) {
-      skin = false;
-      image.src = defaultFace;
-    } else image.remove();
-  });
-  avatar.append(image);
-  link.append(avatar, node('span', '@' + safeHandle));
-  return link;
-}
-
-function safeScreenshotUrl(value) {
-  if (typeof value !== 'string') return null;
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:' || url.username || url.password) return null;
-    if (url.hostname === 'raw.githubusercontent.com' && url.pathname.length > 1) return url.href;
-    if (url.hostname === 'github.com' && url.pathname.startsWith('/user-attachments/')) return url.href;
-  } catch {}
-  return null;
-}
-
-function safeRecipeUrl(value) {
-  if (typeof value !== 'string') return null;
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:' && url.hostname === 'github.com' && !url.username && !url.password) return url.href;
-  } catch {}
-  return null;
-}
-
-function evidenceUrl(entry) {
-  const provided = safeRecipeUrl(entry.evidence);
-  if (provided) return provided;
-  if (/^[a-f0-9]{64}$/.test(entry.digest || '')) {
-    return repo + '/blob/main/contributions/' + entry.digest + '.json';
+function element(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key in node) node[key] = value;
+    else node.setAttribute(key, value);
   }
-  return repo + '/tree/main/contributions';
+  node.append(...children);
+  return node;
 }
 
-function recipeUrl(entry) {
-  const presentation = entry.presentation || {};
-  return safeRecipeUrl(presentation.recipe_url) || evidenceUrl(entry);
+/* The pair on show */
+
+const pairOf = (a, b) => library.pairs[`${a.id}:${b.id}`] || library.pairs[`${b.id}:${a.id}`];
+
+// Each stretch with the side that gains there. Pairs are stored one way round only.
+function whereNow() {
+  const { a, b } = state;
+  const sign = library.pairs[`${a.id}:${b.id}`] ? 1 : -1;
+  return (pairOf(a, b)?.where || []).map(w => ({ ...w, side: w.lead * sign > 0 ? 'a' : 'b' }));
+}
+const TICKS_EACH = TICKS / library.stretches.length;
+const stretchAt = tick => Math.min(Math.floor(tick / TICKS_EACH), library.stretches.length - 1);
+let where = [];
+
+// A control was launched once per shared setup. Show the launch that belongs to this pair.
+function launchOf(side) {
+  const [own, other] = side === 'a' ? [state.a, state.b] : [state.b, state.a];
+  return own.launches.find(run => run.digest.startsWith(other.id)) || own.launches[0];
 }
 
-function outputResolution(value) {
-  if (!Array.isArray(value) || value.length !== 2) return null;
-  const width = finite(value[0]);
-  const height = finite(value[1]);
-  if (width === null || height === null || width <= 0 || height <= 0) return null;
-  return [Math.round(width), Math.round(height)];
-}
-
-function resolutionInfo(entry) {
-  const config = settings(entry);
-  const output = outputResolution(config.resolution);
-  const scale = finite(config.scale);
-  if (!output) return { output: 'Not recorded', internal: null, scale: scale };
-  const outputLabel = output[0] + ' × ' + output[1];
-  if (scale === null || scale <= 0) return { output: outputLabel, internal: null, scale: null };
-  const internal = [Math.round(output[0] * scale), Math.round(output[1] * scale)];
-  return { output: outputLabel, internal: '≈' + internal[0] + ' × ' + internal[1], scale: scale };
-}
-
-function average(entry, run = 'candidate') {
-  const metrics = entry.runs && entry.runs[run] ? entry.runs[run] : {};
-  return finite(metrics.average_fps);
-}
-
-function worstFps(entry, run = 'candidate') {
-  const metrics = entry.runs && entry.runs[run] ? entry.runs[run] : {};
-  return finite(metrics.worst_5s_fps);
-}
-
-function renderDistance(entry) {
-  return finite(settings(entry).render_distance);
-}
-
-const STABLE_FLOOR = 90;
-
-// Distant Horizons (or similar) level-of-detail radius, recorded by the submitter.
-function lodRadius(entry) {
-  const value = Number((settings(entry).visual_properties || {}).dh_lod_radius_chunks);
-  return Number.isFinite(value) && value > 0 ? value : null;
-}
-
-// Effective distance used for sorting: real chunks, or the LOD radius when larger.
-function reach(entry) {
-  const real = renderDistance(entry);
-  const lod = lodRadius(entry);
-  return lod === null ? real : Math.max(real || 0, lod);
-}
-
-function delta(entry, key) {
-  const runs = entry.runs || {};
-  const base = finite((runs.baseline || {})[key]);
-  const cand = finite((runs.candidate || {})[key]);
-  return base === null || cand === null ? null : { base, cand, diff: cand - base };
-}
-
-function fpsCost(entry) {
-  const d = delta(entry, 'average_fps');
-  return d === null ? null : d.base - d.cand;
-}
-
-const INTERVENTION_LABELS = {
-  shader: 'Shader swap',
-  mods: 'Mods changed',
-  render_distance: 'View distance',
-  simulation_distance: 'Simulation distance',
-  scale: 'Render scale',
-  cap: 'Frame cap',
-  filter: 'Scaler filter',
-  visual_properties: 'Shader settings'
-};
-
-function diffLines(entry) {
-  const metadata = entry.metadata || {};
-  const base = metadata.baseline || {};
-  const cand = metadata.candidate || {};
-  const out = [];
-  const baseShader = base.shader || {};
-  const candShader = cand.shader || {};
-  if (baseShader.name !== candShader.name) out.push('Shader ' + titleCase(baseShader.name) + ' → ' + titleCase(candShader.name));
-  const baseMods = base.mods || {};
-  const candMods = cand.mods || {};
-  for (const name of Object.keys(candMods)) {
-    if (!(name in baseMods)) out.push('Adds ' + name + ' ' + candMods[name]);
-    else if (baseMods[name] !== candMods[name]) out.push(name + ' ' + baseMods[name] + ' → ' + candMods[name]);
+function showPicture(side, setup) {
+  const image = document.querySelector(`[data-picture="${side}"]`);
+  const scene = image.closest('.scene');
+  const source = scene.querySelector('source');
+  scene.style.backgroundImage = setup.tiny ? `url(${setup.tiny})` : 'none';
+  if (setup.file) {
+    const base = `assets/frames/${setup.file}`;
+    if (source) source.srcset = `${base}-1280.avif 1280w, ${base}-1920.avif 1920w`;
+    image.src = `${base}-1920.webp`;
+  } else {
+    source?.remove();
+    image.src = setup.screenshot;
   }
-  for (const name of Object.keys(baseMods)) if (!(name in candMods)) out.push('Removes ' + name);
-  const baseSettings = base.settings || {};
-  const candSettings = cand.settings || {};
-  for (const [key, label] of [['render_distance', 'View distance'], ['simulation_distance', 'Simulation distance'], ['scale', 'Render scale'], ['cap', 'Frame cap']]) {
-    if (baseSettings[key] !== undefined && candSettings[key] !== undefined && baseSettings[key] !== candSettings[key]) {
-      const show = value => key === 'scale' ? Math.round(value * 100) + '%' : String(value);
-      out.push(label + ' ' + show(baseSettings[key]) + ' → ' + show(candSettings[key]));
+  image.alt = `${setup.name}. ${setup.look || setup.what}`;
+}
+
+function showPair() {
+  const { a, b } = state;
+  const result = pairOf(a, b);
+  $('verdict').textContent = result?.title || `${a.name} and ${b.name} flew on different Macs.`;
+  // A photo from another spot has no gates, so say why.
+  $('reason').textContent = [
+    result?.body || 'Compare the pictures. Their frame rates say more about the machines than the setups.',
+    ...[a, b].map(s => s.elsewhere && `${s.name}'s picture was taken nearby, so the route isn't drawn on it.`),
+  ].filter(Boolean).join(' ');
+  for (const side of ['a', 'b']) {
+    const setup = state[side];
+    const run = launchOf(side);
+    for (const node of all(`[data-${side}]`)) {
+      const key = node.dataset[side];
+      if (key !== 'now') node.textContent = key === 'fps' || key === 'worst' ? run[key].toFixed(1) : setup[key];
     }
+    flight.querySelector(`.side.${side}`).style.setProperty('--sea', setup.sea);
+    document.querySelector(`[data-path="${side}.band"]`).setAttribute('d', run.band);
+    document.querySelector(`[data-path="${side}.line"]`).setAttribute('d', run.line);
   }
-  return out;
+  where = whereNow();
+  drawStretches();
+  drawGates();
+  drawEvents();
+  paint();
+  tint();
 }
 
-function chipLabel(entry) {
-  const chip = hardware(entry);
-  return titleCase(asText(chip.family, 'Apple Silicon')) + ' ' + titleCase(asText(chip.tier, 'Unknown tier'));
+function choose(side, id) {
+  const setup = setups.get(id);
+  const other = side === 'a' ? 'b' : 'a';
+  if (state[other] === setup) state[other] = state[side];
+  state[side] = setup;
+  showPicture('a', state.a);
+  showPicture('b', state.b);
+  showPair();
+  ladder();
+  forest();
+  const url = new URL(location);
+  url.searchParams.set('a', state.a.id);
+  url.searchParams.set('b', state.b.id);
+  history.replaceState(null, '', url);
 }
 
-function memoryLabel(entry) {
-  const gib = finite(hardware(entry).memory_gib);
-  return gib === null ? 'Memory not recorded' : formatNumber(gib, 0) + ' GB memory';
+function tint() {
+  const lead = state.split > 50 ? state.a : state.b;
+  document.body.style.setProperty('--sky', lead.sky);
+  document.body.style.setProperty('--sea', lead.sea);
 }
 
-function makeFilterOptions(id, values, placeholder, label) {
-  const select = byId(id);
-  const selected = select.value;
-  select.replaceChildren(node('option', placeholder, { value: '' }));
-  for (const value of values) select.append(node('option', label(value), { value: String(value) }));
-  if (values.some(value => String(value) === selected)) select.value = selected;
-}
+/* The route, drawn in the sky of the photo */
 
-function populateFilters() {
-  const current = standardEntries();
-  const families = [...new Set(current.map(entry => asText(hardware(entry).family)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const tiers = [...new Set(current.map(entry => asText(hardware(entry).tier)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const memories = [...new Set(current.map(entry => finite(hardware(entry).memory_gib)).filter(value => value !== null))].sort((a, b) => a - b);
-  makeFilterOptions('filter-family', families, 'All families', value => value);
-  makeFilterOptions('filter-tier', tiers, 'All tiers', titleCase);
-  makeFilterOptions('filter-memory', memories, 'Any memory', value => formatNumber(value, 0) + ' GB');
-  const shaders = [...new Set(current.map(entry => asText(((entry.metadata || {}).candidate || {}).shader && entry.metadata.candidate.shader.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const versions = [...new Set(current.map(entry => asText((entry.metadata || {}).minecraft)).filter(Boolean))].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-  makeFilterOptions('filter-shader', shaders, 'All shaders', titleCase);
-  makeFilterOptions('filter-mc', versions, 'Any version', value => value);
-}
+const corners = points => 'M' + points.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
 
-function createCover(entry, title) {
-  const cover = node('div', undefined, { class: 'setup-cover' });
-  const fallback = node('div', undefined, { class: 'cover-placeholder', role: 'img', 'aria-label': 'Screenshot unavailable for this setup' });
-  fallback.append(node('strong', 'Screenshot unavailable'), node('span', 'Open the recipe and evidence instead.'));
-  cover.append(fallback);
-
-  const screenshot = safeScreenshotUrl((entry.presentation || {}).screenshot_url);
-  if (screenshot) {
-    const image = node('img', undefined, { class: 'setup-image', src: screenshot, alt: title, loading: 'lazy', decoding: 'async' });
-    const fullImage = node('a', undefined, { class: 'screenshot-link', href: screenshot, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Open full screenshot: ' + title });
-    image.addEventListener('load', () => { fallback.hidden = true; });
-    image.addEventListener('error', () => fullImage.remove());
-    fullImage.append(image);
-    cover.append(fullImage);
+function drawGates() {
+  $('gates').replaceChildren();
+  // The shared camera spot is what makes the projection true. Other photos get no gates.
+  if ([state.a, state.b].some(s => s.elsewhere || !s.file)) return;
+  const at = tick => gate(library.route, tick);
+  const pair = (from, to) => `M${from.map(n => n.toFixed(1)).join(' ')}L${to.map(n => n.toFixed(1)).join(' ')}`;
+  for (let second = 20; second > 3; second--) {
+    const [near, far] = [at(second * 20), at(second * 20 + 20)];
+    if (!near || !far) continue;
+    const settled = where[stretchAt(second * 20)];
+    const group = document.createElementNS(SVG, 'g');
+    group.style.setProperty('--i', second - 4);
+    for (const [name, d] of [
+      ['rail', near.map((p, i) => pair(p, far[i])).join('')],
+      [settled?.sure ? `gate ${settled.side}` : 'gate', corners(near)],
+    ]) {
+      const path = document.createElementNS(SVG, 'path');
+      path.setAttribute('class', name);
+      path.setAttribute('d', d);
+      group.append(path);
+    }
+    $('gates').append(group);
   }
-  return cover;
 }
 
-function imageCaption(entry) {
-  const caption = node('div', undefined, { class: 'image-caption' });
-  const route = isStandardEntry(entry) ? 'Standard route, seed 20260929' : workloadLabel(entry);
-  caption.append(node('span', route, { class: 'image-context' }));
-
-  const candidate = entry.runs && entry.runs.candidate ? entry.runs.candidate : {};
-  const p99 = finite(candidate.p99_ms);
-  caption.append(node('span', p99 === null ? 'p99 not recorded' : 'p99 ' + formatNumber(p99) + ' ms', {
-    class: 'image-pacing',
-    title: '99th-percentile CPU frame production interval'
+function drawStretches() {
+  $('stretches').replaceChildren(...where.map((w, i) => {
+    const name = library.stretches[i];
+    const item = element('li', { className: w.side + (w.sure ? ' sure' : '') }, element('i'),
+      element('span', {}, name[0].toUpperCase() + name.slice(1)), ' ', element('b', {}, `+${Math.abs(w.lead).toFixed(1)}`));
+    item.style.setProperty('--lead', Math.abs(w.lead));
+    item.style.setProperty('--half', w.half);
+    return item;
   }));
+}
 
-  const digest = /^[a-f0-9]{64}$/.test(entry.digest || '') ? entry.digest : null;
-  const evidence = node('a', digest ? 'Evidence ' + digest.slice(0, 12) : 'Evidence', {
-    class: 'image-evidence',
-    href: evidenceUrl(entry),
-    target: '_blank',
-    rel: 'noopener noreferrer',
-    title: 'Open the submission evidence'
+/* The playhead */
+
+const slot = tick => Math.min(Math.floor(tick / library.bin_ticks), library.bins - 1);
+let spoken = -1;
+const camera = { x: null, v: 0 };
+let sizes;
+
+function measure() {
+  const scene = flight.querySelector('.scene');
+  sizes = { view: flight.clientWidth, scene: scene.offsetWidth };
+  flight.style.setProperty('--deck', $('deck').offsetHeight + 'px');
+}
+
+// Where the photo has to slide so the point being flown stays in view on a narrow screen.
+function panFor(tick) {
+  const { x, z } = pose(library.route, Math.max(tick, 88));
+  const point = project([x, 101.62, z]);
+  const spare = sizes.scene - sizes.view;
+  const wanted = (point[0] / PHOTO.width) * sizes.scene - sizes.view / 2;
+  return -Math.min(Math.max(wanted, 0), spare);
+}
+
+function paint() {
+  const { tick } = state;
+  const at = slot(tick);
+  flight.style.setProperty('--tick', tick / TICKS);
+  for (const side of ['a', 'b']) {
+    const [, middle, high] = launchOf(side).ribbon[at];
+    const cell = document.querySelector(`[data-${side}="now"]`);
+    cell.textContent = middle.toFixed(1);
+    cell.title = `Median ${middle} ms, slowest 5% over ${high} ms`;
+  }
+  const seconds = (tick / 20).toFixed(1);
+  const stretch = stretchAt(tick);
+  $('clock').textContent = `${seconds} s, ${library.stretches[stretch]}`;
+  if (stretch !== spoken || $('here').dataset.pair !== `${state.a.id}${state.b.id}`) {
+    spoken = stretch;
+    $('here').dataset.pair = `${state.a.id}${state.b.id}`;
+    $('here').textContent = where[stretch]?.say || 'These two flights can\'t be compared stretch by stretch.';
+    [...$('stretches').children].forEach((item, i) => item.classList.toggle('now', i === stretch));
+  }
+  $('playhead').setAttribute('aria-valuenow', seconds);
+  $('playhead').setAttribute('aria-valuetext', `${$('clock').textContent}. ${$('here').textContent}`);
+  $('playhead').classList.toggle('flip', tick > TICKS * 0.6);
+  const [front, back] = $('craft').children;
+  const marker = !state.a.elsewhere && !state.b.elsewhere && gate(library.route, tick);
+  front.setAttribute('d', marker ? corners(marker) : '');
+  back.setAttribute('d', marker ? corners(marker) : '');
+}
+
+let last = 0;
+let frame = 0;
+const divider = { x: 50, v: 0 };
+
+function step(now) {
+  const seconds = last ? (now - last) / 1000 : 1 / 60;
+  last = now;
+  let busy = false;
+  if (state.playing) {
+    state.tick = Math.min(state.tick + seconds * 20, TICKS);
+    if (state.tick >= TICKS) play(false);
+    paint();
+    busy = true;
+  }
+  if (divider.x !== state.split) {
+    if (still.matches || dragging === 'split') Object.assign(divider, { x: state.split, v: 0 });
+    else busy = !spring(divider, state.split, seconds) || busy;
+    flight.style.setProperty('--split', divider.x + '%');
+  }
+  const pan = panFor(state.tick);
+  if (camera.x === null || still.matches) Object.assign(camera, { x: pan, v: 0 });
+  else if (camera.x !== pan) busy = !spring(camera, pan, seconds, 40, 13) || busy;
+  flight.style.setProperty('--pan', camera.x.toFixed(2) + 'px');
+  frame = busy ? requestAnimationFrame(step) : 0;
+  if (!busy) last = 0;
+}
+const wake = () => { frame ||= requestAnimationFrame(step); };
+
+function play(on) {
+  if (on && state.tick >= TICKS) state.tick = 0;
+  state.playing = on;
+  $('play').setAttribute('aria-label', on ? 'Pause the flight' : 'Play the flight');
+  $('play').querySelector('path').setAttribute('d', on ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z');
+  wake();
+}
+
+function seek(tick) {
+  play(false);
+  state.tick = Math.min(Math.max(tick, 0), TICKS);
+  $('stutter').hidden = true;
+  paint();
+  wake();
+}
+
+function setSplit(percent) {
+  state.split = Math.min(Math.max(percent, 0), 100);
+  $('split').setAttribute('aria-valuenow', Math.round(state.split));
+  tint();
+  wake();
+}
+
+let dragging = null;
+function drag(target, name, move) {
+  target.addEventListener('pointerdown', event => {
+    if (event.button || event.target.closest('button')) return;
+    dragging = name;
+    target.setPointerCapture(event.pointerId);
+    move(event);
   });
-  caption.append(evidence);
-  return caption;
+  target.addEventListener('pointermove', event => dragging === name && move(event));
+  for (const end of ['pointerup', 'pointercancel']) target.addEventListener(end, () => { dragging = null; });
 }
 
-function specList(rows) {
-  const list = node('dl', undefined, { class: 'setup-specs' });
-  for (const [label, value] of rows) list.append(node('dt', label), node('dd', value));
-  return list;
-}
-
-function countMetric(value) {
-  if (value && typeof value === 'object') return finite(value.count);
-  return finite(value);
-}
-
-function detailsFor(entry) {
-  const details = node('details', undefined, { class: 'advanced-details' });
-  details.append(node('summary', 'More setup and performance details'));
-  const metadata = entry.metadata || {};
-  const candidate = entry.runs && entry.runs.candidate ? entry.runs.candidate : {};
-  const baseline = entry.runs && entry.runs.baseline ? entry.runs.baseline : {};
-  const workload = metadata.workload || {};
-  const quality = metadata.quality_review || {};
-  const rows = [
-    ['Mac model', [asText(hardware(entry).model), asText(hardware(entry).model_identifier)].filter(Boolean).join(', ') || 'Not recorded'],
-    ['Measurement', 'CPU frame production, not displayed or generated FPS'],
-    ['Minecraft', asText(metadata.minecraft, 'Not recorded')],
-    ['Launcher and loader', [asText(metadata.launcher, 'Launcher not recorded'), metadata.loader ? titleCase(asText(metadata.loader.name, '')) + (metadata.loader.version ? ' ' + metadata.loader.version : '') : ''].filter(Boolean).join(', ')],
-    ['Java runtime', asText(metadata.runtime, 'Not recorded')],
-    ['Capture harness', asText(metadata.harness, 'Not recorded')],
-    ['Challenge route', isStandardEntry(entry) ? 'Standard route, ' + standardWorkloadId : workloadLabel(entry)],
-    ['Screenshot', (entry.presentation || {}).screenshot_view === 'overworld-front-v1' ? 'Standard front-facing portrait, 16:9' : 'Earlier screenshot framing'],
-    ['Test scene', [asText(workload.scene), asText(workload.route), asText(workload.terrain)].filter(Boolean).join(', ') || 'Not recorded'],
-    ['Candidate worst 5 sec FPS', worstFps(entry) === null ? 'Not recorded' : formatNumber(worstFps(entry))],
-    ['Candidate p95 / p99 frame time', formatNumber(candidate.p95_ms) + ' / ' + formatNumber(candidate.p99_ms) + ' ms'],
-    ['Intervals over 33 / 50 / 100 ms', [countMetric(candidate.over_33), countMetric(candidate.over_50), countMetric(candidate.over_100)].map(value => value === null ? '—' : String(value)).join(' / ')],
-    ['Local outliers, baseline → candidate', [countMetric(baseline.local_outliers), countMetric(candidate.local_outliers)].map(value => value === null ? '—' : String(value)).join(' → ')],
-    ['Image review', asText(quality.outcome, 'Not recorded')]
-  ];
-  const list = node('dl');
-  for (const [label, value] of rows) list.append(node('dt', label), node('dd', value));
-  details.append(list);
-
-  const setupDetails = node('details', undefined, { class: 'settings-details' });
-  setupDetails.append(node('summary', 'Baseline and candidate settings'));
-  setupDetails.append(node('pre', JSON.stringify({
-    baseline: metadata.baseline || {},
-    candidate: metadata.candidate || {}
-  }, null, 2)));
-  details.append(setupDetails);
-
-  const fullEvidence = safeRecipeUrl(entry.evidence) || evidenceUrl(entry);
-  details.append(node('a', 'Open full recipe and evidence', { href: fullEvidence, target: '_blank', rel: 'noopener noreferrer', class: 'evidence-link' }));
-  return details;
-}
-
-function setupPrompt(entry) {
-  const recipe = recipeUrl(entry);
-  const evidence = evidenceUrl(entry);
-  const routeNote = isStandardEntry(entry)
-    ? 'This evidence uses the current standard route. If measuring an adapted setup, use the exact same pinned workload for both baseline and candidate.'
-    : 'This evidence used an earlier or unknown route; its FPS is not directly comparable with standard-route results. Treat it only as a recipe lead.';
-  return [
-    'Check whether this shared shader setup suits my Mac, then try it in an isolated copy of my game.',
-    '',
-    'Recipe: ' + recipe,
-    'Performance evidence: ' + evidence,
-    routeNote,
-    '',
-    'Inspect the actual shader, mod versions, Minecraft version, launcher, hardware, resolution, view distance, test scene, and quality notes in these links. Check compatibility with my installed game and explain any differences or tradeoffs before changing anything. Prepare and verify the setup in an isolated copy of my instance, preserve my worlds and current settings, and confirm the scene renders correctly. If recording or submitting a public performance comparison, first run `silicon-shader challenge workload` and follow its pinned world, route, movement and capture instructions for both baseline and candidate. Never substitute a flat world, another route, or unvalidated timing. Finish setup without measurements if the standard harness is unavailable. Never blindly apply the recipe to my live game or replace mods or versions without explaining the change to me.'
-  ].join('\n');
-}
-
-function resolutionLine(entry) {
-  const resolution = resolutionInfo(entry);
-  if (resolution.scale === null) return resolution.output + ', internal resolution not recorded';
-  return resolution.output + ' output, ' + resolution.internal + ' internal at ' + formatNumber(resolution.scale * 100, 0) + '% scale';
-}
-
-function distanceLine(entry) {
-  const viewDistance = renderDistance(entry);
-  const base = viewDistance === null ? 'Not recorded' : formatNumber(viewDistance, 0) + ' chunks';
-  return lodRadius(entry) === null ? base : base + ', LOD terrain to ' + formatNumber(lodRadius(entry), 0);
-}
-
-function percent(value, max) {
-  return Math.max(0, Math.min(100, (value / max) * 100)).toFixed(2) + '%';
-}
-
-// One bar per run: the fill is the candidate, the notch is its matched baseline.
-function meter(label, value, baseline, max, fillClass, threshold) {
-  const row = node('div', undefined, { class: 'meter' });
-  const track = node('div', undefined, { class: 'track', 'aria-hidden': 'true' });
-  if (value !== null) {
-    const fill = node('span', undefined, { class: 'fill ' + fillClass });
-    fill.style.setProperty('--v', percent(value, max));
-    track.append(fill);
-  }
-  if (threshold) {
-    const mark = node('span', undefined, { class: 'mark' });
-    mark.style.setProperty('--v', percent(threshold, max));
-    track.append(mark);
-  }
-  if (baseline !== null) {
-    const notch = node('span', undefined, { class: 'notch' });
-    notch.style.setProperty('--v', percent(baseline, max));
-    track.append(notch);
-  }
-  const spoken = (value === null ? 'not recorded' : formatNumber(value) + ' FPS') + (baseline === null ? '' : ', matched baseline ' + formatNumber(baseline) + ' FPS');
-  row.append(label, track, node('span', value === null ? '—' : formatNumber(value), { class: 'meter-value', 'aria-label': spoken }));
-  return row;
-}
-
-function createCard(entry) {
-  const title = setupTitle(entry);
-  const card = node('article', undefined, { class: 'setup-card' });
-  const media = node('div', undefined, { class: 'setup-media' });
-  media.append(createCover(entry, title), imageCaption(entry));
-  card.append(media);
-
-  const body = node('div', undefined, { class: 'card-body' });
-  const top = node('div', undefined, { class: 'card-top' });
-  const titleBlock = node('div', undefined, { class: 'card-title-block' });
-  titleBlock.append(node('h3', title), node('p', shaderName(entry), { class: 'shader-name' }));
-  top.append(titleBlock, githubProfile(entry.author, (entry.presentation || {}).minecraft_profile));
-  body.append(top);
-  const agent = (entry.presentation || {}).agent || {};
-  body.append(node('p', 'Tuned with ' + asText(agent.harness, 'an unrecorded agent') + ', model ' + asText(agent.model, 'not recorded'), { class: 'agent-credit' }));
-
-  const hardwareLine = node('div', undefined, { class: 'hardware-line' });
-  hardwareLine.append(node('span', workloadLabel(entry), {
-    class: 'hardware-chip workload-chip ' + (isStandardEntry(entry) ? 'standard-workload' : 'earlier-workload')
-  }));
-  hardwareLine.append(node('span', chipLabel(entry), { class: 'hardware-chip' }));
-  const gpuCores = finite(hardware(entry).gpu_cores);
-  if (gpuCores !== null) hardwareLine.append(node('span', formatNumber(gpuCores, 0) + ' GPU cores', { class: 'hardware-chip secondary-chip' }));
-  hardwareLine.append(node('span', memoryLabel(entry), { class: 'hardware-chip secondary-chip' }));
-  body.append(hardwareLine);
-
-  const changed = ((entry.metadata || {}).interventions || []).filter(key => typeof key === 'string');
-  if (changed.length) {
-    const changeLine = node('div', undefined, { class: 'hardware-line', 'aria-label': 'What changed from the baseline' });
-    for (const key of changed) changeLine.append(node('span', INTERVENTION_LABELS[key] || titleCase(key), { class: 'hardware-chip change-chip' }));
-    body.append(changeLine);
-  }
-
-  body.append(specList([['Resolution', resolutionLine(entry)], ['View distance', distanceLine(entry)]]));
-
-  const perf = node('div', undefined, { class: 'perf-compare' });
-  const avgDelta = delta(entry, 'average_fps');
-  const worst = delta(entry, 'worst_5s_fps');
-  const fillClass = 'fill-n';
-  const axis = fpsAxis([entry]);
-  if (avgDelta) {
-    perf.append(meter(node('span', 'Average FPS'), avgDelta.cand, avgDelta.base, axis, fillClass));
-  }
-  if (worst) {
-    perf.append(meter(node('span', 'Worst five seconds'), worst.cand, worst.base, axis, fillClass, STABLE_FLOOR));
-  } else if (worstFps(entry) !== null) {
-    perf.append(meter(node('span', 'Worst five seconds'), worstFps(entry), null, axis, fillClass, STABLE_FLOOR));
-  }
-  const notes = [];
-  if (avgDelta) notes.push('Average ' + formatNumber(avgDelta.base) + ' to ' + formatNumber(avgDelta.cand) + ' FPS against its baseline (' + (avgDelta.diff >= 0 ? '+' : '−') + formatNumber(Math.abs(avgDelta.diff)) + ').');
-  if (worst) notes.push(worst.cand >= STABLE_FLOOR ? 'Worst five seconds held ' + STABLE_FLOOR + '+.' : 'Worst five seconds dipped below ' + STABLE_FLOOR + '.');
-  notes.push('Self-reported CPU frame production, not displayed FPS. The notch is the matched baseline, the dashed line is ' + STABLE_FLOOR + ' FPS.');
-  perf.append(node('p', notes.join(' '), { class: 'evidence-note' }));
-  body.append(perf);
-
-  const changes = diffLines(entry);
-  if (changes.length) {
-    const list = node('ul', undefined, { class: 'diff-list', 'aria-label': 'Differences from the baseline' });
-    for (const line of changes) list.append(node('li', line));
-    body.append(list);
-  }
-  body.append(detailsFor(entry));
-
-  const actions = node('div', undefined, { class: 'card-actions' });
-  const recipe = recipeUrl(entry);
-  if (isStandardEntry(entry)) {
-    const compare = node('button', 'Compare on the bench', { type: 'button', class: 'button button-primary' });
-    compare.addEventListener('click', () => {
-      putOnBench(entry);
-      document.querySelector('.bench').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    });
-    actions.append(compare);
-  }
-  const copy = node('button', 'Ask my agent to try this', { type: 'button', class: 'button' });
-  const status = node('span', '', { class: 'card-copy-status', role: 'status' });
-  copy.addEventListener('click', async () => {
-    try {
-      await copyText(setupPrompt(entry));
-      status.textContent = 'Prompt copied. Paste it into your agent.';
-    } catch {
-      status.textContent = 'Copy failed. Open the recipe link and try again.';
-    }
-  });
-  actions.append(copy, node('a', 'Open recipe', { href: recipe, target: '_blank', rel: 'noopener noreferrer', class: 'recipe-link' }), status);
-  body.append(actions);
-  card.append(body);
-  return card;
-}
-
-// A single malformed entry is skipped (and logged) instead of hiding the whole library.
-function safeCard(entry) {
-  try {
-    return createCard(entry);
-  } catch (error) {
-    console.error('Skipped an entry that could not be displayed', error);
-    return null;
-  }
-}
-
-function copyText(value) {
-  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(value);
-  return new Promise((resolve, reject) => {
-    const field = node('textarea');
-    field.value = value;
-    field.setAttribute('readonly', '');
-    field.style.position = 'fixed';
-    field.style.opacity = '0';
-    document.body.append(field);
-    field.select();
-    const copied = document.execCommand('copy');
-    field.remove();
-    if (copied) resolve();
-    else reject(new Error('Clipboard copy failed'));
-  });
-}
-
-function matchingEntries() {
-  const family = byId('filter-family').value;
-  const tier = byId('filter-tier').value;
-  const memory = byId('filter-memory').value;
-  const shader = byId('filter-shader').value;
-  const version = byId('filter-mc').value;
-  const stable = byId('filter-stable').checked;
-  return standardEntries().filter(entry => {
-    const chip = hardware(entry);
-    const candidateShader = (((entry.metadata || {}).candidate || {}).shader || {}).name;
-    return (!family || asText(chip.family) === family)
-      && (!tier || asText(chip.tier) === tier)
-      && (!memory || String(finite(chip.memory_gib)) === memory)
-      && (!shader || asText(candidateShader) === shader)
-      && (!version || asText((entry.metadata || {}).minecraft) === version)
-      && (!stable || (worstFps(entry) !== null && worstFps(entry) >= STABLE_FLOOR));
-  });
-}
-
-function sortEntries(list) {
-  const sort = byId('sort-by').value;
-  const score = entry => {
-    if (sort === 'worst') return worstFps(entry);
-    if (sort === 'distance') return reach(entry);
-    if (sort === 'cost') return fpsCost(entry) === null ? null : -fpsCost(entry);
-    return average(entry);
-  };
-  return list.slice().sort((a, b) => {
-    const left = score(a);
-    const right = score(b);
-    if (left === null && right !== null) return 1;
-    if (right === null && left !== null) return -1;
-    if (left !== right) return (right || 0) - (left || 0);
-    return setupTitle(a).localeCompare(setupTitle(b));
-  });
-}
-
-function showEmpty(title, message, actionLabel, action) {
-  const empty = byId('empty-state');
-  empty.replaceChildren(node('h3', title), node('p', message));
-  if (action === 'dialog') empty.append(node('button', actionLabel, { type: 'button', class: 'button button-primary', 'data-dialog': 'participate' }));
-  if (action === 'clear') {
-    const clear = node('button', actionLabel, { type: 'button', class: 'button button-primary' });
-    clear.addEventListener('click', () => {
-      for (const id of ['filter-family', 'filter-tier', 'filter-memory', 'filter-shader', 'filter-mc']) byId(id).value = '';
-      byId('filter-stable').checked = false;
-      visibleStandardCount = pageSize;
-      visibleEarlierCount = pageSize;
-      render();
-    });
-    empty.append(clear);
-  }
-  if (action === 'repository') {
-    empty.append(node('a', actionLabel, { href: repo, target: '_blank', rel: 'noopener noreferrer', class: 'button button-primary' }));
-  }
-  empty.hidden = false;
-}
-
-function render() {
-  const results = byId('results');
-  const empty = byId('empty-state');
-  const filters = byId('filters');
-  const earlierDetails = byId('earlier-routes');
-  const earlierResults = byId('earlier-results');
-  const showMore = byId('show-more');
-  const showMoreEarlier = byId('show-more-earlier');
-  results.replaceChildren();
-  earlierResults.replaceChildren();
-  empty.hidden = true;
-  const current = standardEntries();
-  const previous = earlierEntries();
-  filters.hidden = current.length === 0 || loadFailed;
-  earlierDetails.hidden = previous.length === 0 || loadFailed;
-  const sortedEarlier = previous.slice().sort((a, b) => setupTitle(a).localeCompare(setupTitle(b)));
-  const earlierVisible = sortedEarlier.slice(0, visibleEarlierCount);
-  byId('earlier-count').textContent = 'Showing ' + earlierVisible.length + ' of ' + previous.length;
-  showMoreEarlier.hidden = earlierVisible.length >= sortedEarlier.length;
-  if (!showMoreEarlier.hidden) showMoreEarlier.textContent = 'Show ' + Math.min(pageSize, sortedEarlier.length - earlierVisible.length) + ' more earlier routes';
-  const earlierFragment = document.createDocumentFragment();
-  for (const entry of earlierVisible) {
-    const card = safeCard(entry);
-    if (card) earlierFragment.append(card);
-  }
-  earlierResults.append(earlierFragment);
-
-  if (loadFailed) {
-    byId('count').textContent = 'Library unavailable';
-    showEmpty('Could not load the setup library.', 'Reload this page or open the project repository to inspect the published data.', 'Open GitHub', 'repository');
-    return;
-  }
-
-  if (current.length === 0) {
-    byId('count').textContent = 'No standard-route setups yet';
-    byId('load-status').textContent = 'No standard-route setup has been published yet.';
-    showEmpty('The first standard run could be yours.', 'There are no captures on the pinned challenge route yet. Ask your agent to run `silicon-shader challenge workload`, follow its instructions, then share a setup measured on that same route.', 'Start with the standard route', 'dialog');
-    return;
-  }
-
-  const selected = sortEntries(matchingEntries());
-  const shown = Math.min(visibleStandardCount, selected.length);
-  byId('count').textContent = 'Showing ' + shown + ' of ' + selected.length + ' standard-route ' + (selected.length === 1 ? 'setup' : 'setups');
-  byId('load-status').textContent = 'Showing ' + shown + ' of ' + selected.length + ' standard-route ' + (selected.length === 1 ? 'setup.' : 'setups.');
-  showMore.hidden = shown >= selected.length;
-  if (!showMore.hidden) showMore.textContent = 'Show ' + Math.min(pageSize, selected.length - shown) + ' more setups';
-  if (selected.length === 0) {
-    showEmpty('No setups match those filters.', 'Try another chip family, tier, or memory size.', 'Clear filters', 'clear');
-    return;
-  }
-  const fragment = document.createDocumentFragment();
-  for (const entry of selected.slice(0, visibleStandardCount)) {
-    const card = safeCard(entry);
-    if (card) fragment.append(card);
-  }
-  results.append(fragment);
-}
-
-// The bench compares standard-route setups only: they share the seed, flight and portrait.
-const TIE_FPS = 5;
-let benchA = null;
-let benchB = null;
-let wipeAnimation = 0;
-
-function prefersReducedMotion() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function benchKey(entry) {
-  return /^[a-f0-9]{64}$/.test(entry.digest || '') ? entry.digest.slice(0, 12) : setupTitle(entry);
-}
-
-function benchEntries() {
-  return sortEntries(standardEntries());
-}
-
-function findBench(key) {
-  return key ? standardEntries().find(entry => benchKey(entry) === key) || null : null;
-}
-
-function shortTitle(entry) {
-  // Presentation titles read "M4 Vibrant 16 - Sildur's Vibrant at stable 90"; the part before the dash names the setup.
-  return setupTitle(entry).split(' - ')[0];
-}
-
-function fpsAxis(list) {
-  let top = 0;
-  for (const entry of list) {
-    for (const run of ['baseline', 'candidate']) top = Math.max(top, average(entry, run) || 0, worstFps(entry, run) || 0);
-  }
-  return Math.max(120, Math.ceil(top / 30) * 30);
-}
-
-function msAxis(list) {
-  let top = 0;
-  for (const entry of list) top = Math.max(top, finite(((entry.runs || {}).candidate || {}).max_ms) || 0);
-  return Math.max(25, Math.ceil(top / 5) * 5);
-}
-
-function slotBadge(slot) {
-  return node('span', slot.toUpperCase(), { class: 'slot slot-' + slot, 'aria-hidden': 'true' });
-}
-
-function scaleRow(stops, max, unit) {
-  const row = node('div', undefined, { class: 'scale', 'aria-hidden': 'true' });
-  for (const stop of stops) {
-    const label = node('span', stop + (stop === stops[stops.length - 1] ? ' ' + unit : ''));
-    label.style.setProperty('--v', percent(stop, max));
-    row.append(label);
-  }
-  return row;
-}
-
-function fpsChart(title, note, picks, axis, key, threshold) {
-  const chart = node('figure', undefined, { class: 'chart' });
-  const heading = node('figcaption', undefined, { class: 'chart-title' });
-  heading.append(node('span', title), node('small', note));
-  chart.append(heading);
-  for (const [slot, entry] of picks) {
-    chart.append(meter(slotBadge(slot), key === 'average' ? average(entry) : worstFps(entry), key === 'average' ? average(entry, 'baseline') : worstFps(entry, 'baseline'), axis, 'fill-' + slot, threshold));
-  }
-  const stops = [];
-  for (let value = 0; value <= axis; value += 30) stops.push(value);
-  chart.append(scaleRow(stops, axis, 'FPS'));
-  return chart;
-}
-
-function frameTimeChart(picks) {
-  const axis = msAxis(picks.map(pick => pick[1]));
-  const chart = node('figure', undefined, { class: 'chart' });
-  const heading = node('figcaption', undefined, { class: 'chart-title' });
-  heading.append(node('span', 'Frame time over the flight'), node('small', 'p50 to p99, tick p95'));
-  chart.append(heading);
-  for (const [slot, entry] of picks) {
-    const run = (entry.runs || {}).candidate || {};
-    const p50 = finite(run.p50_ms);
-    const p95 = finite(run.p95_ms);
-    const p99 = finite(run.p99_ms);
-    const max = finite(run.max_ms);
-    const row = node('div', undefined, { class: 'meter' });
-    const ladder = node('div', undefined, { class: 'ladder', 'aria-hidden': 'true' });
-    const budget = node('span', undefined, { class: 'mark' });
-    budget.style.setProperty('--v', percent(1000 / STABLE_FLOOR, axis));
-    ladder.append(budget);
-    if (p99 !== null && max !== null) {
-      const cap = node('span', undefined, { class: 'cap' });
-      cap.style.setProperty('--from', percent(p99, axis));
-      cap.style.setProperty('--to', percent(max, axis));
-      ladder.append(cap);
-    }
-    if (p50 !== null && p99 !== null) {
-      const band = node('span', undefined, { class: 'band band-' + slot });
-      band.style.setProperty('--from', percent(p50, axis));
-      band.style.setProperty('--to', percent(p99, axis));
-      ladder.append(band);
-    }
-    if (p95 !== null) {
-      const tick = node('span', undefined, { class: 'tick' });
-      tick.style.setProperty('--v', percent(p95, axis));
-      ladder.append(tick);
-    }
-    const spoken = 'p50 ' + formatNumber(p50) + ' ms, p95 ' + formatNumber(p95) + ' ms, p99 ' + formatNumber(p99) + ' ms, max ' + formatNumber(max) + ' ms';
-    row.append(slotBadge(slot), ladder, node('span', formatNumber(p99), { class: 'meter-value', 'aria-label': spoken, title: spoken }));
-    chart.append(row);
-  }
-  const stops = [];
-  for (let value = 0; value <= axis; value += 5) stops.push(value);
-  chart.append(scaleRow(stops, axis, 'ms'));
-  const spikes = picks.map(([slot, entry]) => {
-    const run = (entry.runs || {}).candidate || {};
-    const counts = [run.over_33, run.over_50, run.over_100].map(countMetric);
-    const local = countMetric(run.local_outliers);
-    return slot.toUpperCase() + ' had ' + counts.map(value => value === null ? '—' : String(value)).join(' / ') + ' intervals over 33 / 50 / 100 ms and ' + (local === null ? 'unrecorded' : local) + ' local ' + (local === 1 ? 'outlier' : 'outliers') + '.';
-  });
-  chart.append(node('p', 'Value is p99. Dashed line is ' + formatNumber(1000 / STABLE_FLOOR) + ' ms, the ' + STABLE_FLOOR + ' FPS frame budget. ' + spikes.join(' '), { class: 'chart-note' }));
-  return chart;
-}
-
-function verdict(a, b) {
-  const left = average(a);
-  const right = average(b);
-  if (left === null || right === null) return 'One of these setups has no recorded average, so compare the picture and recipe.';
-  const gap = Math.abs(left - right);
-  if (gap < TIE_FPS) return 'Average FPS differs by ' + formatNumber(gap) + ', inside the ' + TIE_FPS + ' FPS run-to-run margin, so treat it as a tie and choose by the picture and view distance.';
-  const faster = left > right ? shortTitle(a) : shortTitle(b);
-  return faster + ' averaged ' + formatNumber(gap) + ' FPS more on the same flight. Check resolution and view distance before calling it faster.';
-}
-
-function specTable(picks) {
-  const table = node('table', undefined, { class: 'spec-table' });
-  table.append(node('caption', 'Recipe at a glance'));
-  if (picks.length > 1) {
-    const head = node('thead');
-    const row = node('tr');
-    row.append(node('td'));
-    for (const [slot] of picks) {
-      const cell = node('th', undefined, { scope: 'col' });
-      cell.append(slotBadge(slot), node('span', slot === 'a' ? 'Left' : 'Right', { class: 'sr-only' }));
-      row.append(cell);
-    }
-    head.append(row);
-    table.append(head);
-  }
-  const rows = [
-    ['Shader', entry => shaderName(entry)],
-    ['Resolution', entry => resolutionInfo(entry).output + (resolutionInfo(entry).scale === null ? '' : ' at ' + formatNumber(resolutionInfo(entry).scale * 100, 0) + '%')],
-    ['View distance', entry => distanceLine(entry)],
-    ['Mac', entry => chipLabel(entry) + ', ' + memoryLabel(entry)]
-  ];
-  const tbody = node('tbody');
-  for (const [label, value] of rows) {
-    const row = node('tr');
-    row.append(node('th', label, { scope: 'row' }));
-    for (const [, entry] of picks) row.append(node('td', value(entry)));
-    tbody.append(row);
-  }
-  table.append(tbody);
-  return table;
-}
-
-function whoBlock(slot, entry, closable) {
-  const who = node('div', undefined, { class: 'who' });
-  who.append(slotBadge(slot), node('h3', shortTitle(entry), { class: 'who-name' }));
-  if (closable) {
-    const close = node('button', 'Remove', { type: 'button', class: 'who-close', 'aria-label': 'Remove ' + shortTitle(entry) + ' from the comparison' });
-    close.addEventListener('click', () => setBench(findBench(slot === 'a' ? benchB : benchA), null));
-    who.append(close);
-  } else who.append(node('span'));
-  const agent = (entry.presentation || {}).agent || {};
-  who.append(node('p', shaderName(entry) + ', shared by @' + asText(entry.author, 'unknown') + ' with ' + asText(agent.harness, 'an unrecorded agent'), { class: 'who-meta' }));
-  return who;
-}
-
-function renderReadout(a, b) {
-  const body = byId('readout-body');
-  body.replaceChildren();
-  if (!a) {
-    body.append(node('p', loadFailed ? 'The setup library could not be loaded.' : 'No standard-route setups have been published yet.', { class: 'readout-fine' }));
-    return;
-  }
-  const picks = b ? [['a', a], ['b', b]] : [['a', a]];
-  const heads = node('div', undefined, { class: 'readout-heads' });
-  for (const [slot, entry] of picks) heads.append(whoBlock(slot, entry, Boolean(b)));
-  body.append(heads);
-  body.append(node('p', b ? verdict(a, b) : 'Pick Compare on another setup to split the frame.', { class: 'verdict' }));
-  const axis = fpsAxis(picks.map(pick => pick[1]));
-  body.append(
-    fpsChart('Average FPS', 'notch is the matched baseline', picks, axis, 'average'),
-    fpsChart('Worst five seconds', 'dashed line is ' + STABLE_FLOOR + ' FPS', picks, axis, 'worst', STABLE_FLOOR),
-    frameTimeChart(picks)
-  );
-  body.append(specTable(picks));
-  const links = node('p', undefined, { class: 'readout-links' });
-  for (const [slot, entry] of picks) {
-    const label = b ? (slot === 'a' ? 'left' : 'right') + ' ' : '';
-    links.append(node('a', 'Open ' + label + 'recipe', { href: recipeUrl(entry), target: '_blank', rel: 'noopener noreferrer' }));
-    const shot = safeScreenshotUrl((entry.presentation || {}).screenshot_url);
-    if (shot) links.append(node('a', 'Full ' + label + 'screenshot', { href: shot, target: '_blank', rel: 'noopener noreferrer' }));
-  }
-  body.append(links, node('p', 'Self-reported on one base M4 MacBook Pro unless the Mac row says otherwise. CPU frame production, not displayed or generated FPS.', { class: 'readout-fine' }));
-}
-
-function setStageImage(img, entry) {
-  const url = entry ? safeScreenshotUrl((entry.presentation || {}).screenshot_url) : null;
-  img.hidden = !url;
-  if (!url) {
-    img.removeAttribute('src');
-    return;
-  }
-  img.alt = 'In-game screenshot of ' + shortTitle(entry) + ', ' + shaderName(entry);
-  if (img.getAttribute('src') !== url) {
-    img.classList.add('is-loading');
-    img.addEventListener('load', () => img.classList.remove('is-loading'), { once: true });
-    img.src = url;
-  }
-}
-
-function setWipe(value) {
-  byId('wipe').value = String(value);
-  byId('stage').querySelector('.stage-frame').style.setProperty('--wipe', value + '%');
-}
-
-function slideWipeIn() {
-  cancelAnimationFrame(wipeAnimation);
-  if (prefersReducedMotion()) {
-    setWipe(50);
-    return;
-  }
-  const start = performance.now();
-  const step = now => {
-    const t = Math.min(1, (now - start) / 650);
-    const eased = 1 - Math.pow(1 - t, 3);
-    setWipe(Math.round((100 - 50 * eased) * 2) / 2);
-    if (t < 1) wipeAnimation = requestAnimationFrame(step);
-  };
-  setWipe(100);
-  wipeAnimation = requestAnimationFrame(step);
-}
-
-function renderBench() {
-  const list = benchEntries();
-  let a = findBench(benchA);
-  let b = findBench(benchB);
-  if (!a && list.length) a = list[0];
-  if (b && a && benchKey(b) === benchKey(a)) b = null;
-  const stage = byId('stage');
-  stage.dataset.mode = !a ? 'empty' : b ? 'compare' : 'single';
-  byId('stage-empty').hidden = Boolean(a);
-  if (!a) byId('stage-empty').textContent = loadFailed ? 'Could not load the setup library.' : 'No standard-route setups yet. The first one could be yours.';
-  setStageImage(byId('stage-a'), a);
-  setStageImage(byId('stage-b'), b);
-  byId('wipe').hidden = !b;
-  const tagA = byId('stage-tag-a');
-  const tagB = byId('stage-tag-b');
-  tagA.hidden = !a;
-  tagB.hidden = !b;
-  if (a) tagA.replaceChildren(...(b ? [node('b', 'A')] : []), node('span', shortTitle(a)));
-  if (b) tagB.replaceChildren(node('b', 'B'), node('span', shortTitle(b)));
-
-  const rail = byId('rail');
-  rail.replaceChildren();
-  for (const entry of list) {
-    const key = benchKey(entry);
-    const slot = a && benchKey(a) === key ? 'a' : b && benchKey(b) === key ? 'b' : '';
-    const tile = node('li', undefined, { class: 'tile' });
-    if (slot) tile.dataset.slot = slot;
-    const show = node('button', undefined, { type: 'button', class: 'tile-show', 'aria-pressed': String(slot !== ''), 'aria-label': 'Show ' + shortTitle(entry) + ' on the left' });
-    const thumb = node('img', undefined, { alt: '', loading: 'lazy', decoding: 'async', width: '320', height: '180' });
-    const shot = safeScreenshotUrl((entry.presentation || {}).screenshot_url);
-    if (shot) thumb.src = shot;
-    const text = node('span', undefined, { class: 'tile-text' });
-    const shader = titleCase(asText((((entry.metadata || {}).candidate || {}).shader || {}).name, 'Shader setup'));
-    text.append(node('span', shortTitle(entry), { class: 'tile-name' }), node('span', shader, { class: 'tile-shader' }), node('span', formatNumber(average(entry)) + ' FPS', { class: 'tile-shader' }));
-    show.append(thumb, text);
-    show.addEventListener('click', () => setBench(entry, null));
-    tile.append(node('span', slot.toUpperCase(), { class: 'tile-slot', 'aria-hidden': 'true' }), show);
-    if (a && !slot) {
-      const compare = node('button', 'Compare', { type: 'button', class: 'tile-compare', 'aria-label': 'Compare ' + shortTitle(entry) + ' with ' + shortTitle(a) });
-      compare.addEventListener('click', () => setBench(a, entry));
-      tile.append(compare);
-    }
-    rail.append(tile);
-  }
-  renderReadout(a, b);
-}
-
-function setBench(a, b) {
-  const wasComparing = Boolean(findBench(benchB));
-  benchA = a ? benchKey(a) : null;
-  benchB = b ? benchKey(b) : null;
-  saveState();
-  renderBench();
-  if (b && !wasComparing) slideWipeIn();
-}
-
-function putOnBench(entry) {
-  const a = findBench(benchA) || benchEntries()[0];
-  if (!a || benchKey(a) === benchKey(entry)) setBench(entry, null);
-  else setBench(a, entry);
-}
-
-byId('wipe').addEventListener('input', event => {
-  cancelAnimationFrame(wipeAnimation);
-  setWipe(Number(event.target.value));
+const splitAt = event => setSplit((event.clientX / sizes.view) * 100);
+drag($('split'), 'split', splitAt);
+drag($('trace'), 'trace', event => {
+  const box = $('trace').getBoundingClientRect();
+  seek(((event.clientX - box.left) / box.width) * TICKS);
+});
+// Anywhere else on the picture, a click sends the divider there.
+flight.addEventListener('click', event => {
+  if (!event.target.closest('.deck, .top, .split, .stutter')) splitAt(event);
 });
 
-function openDialog(id) {
-  const dialog = byId(id);
-  if (dialog && !dialog.open) dialog.showModal();
+function keys(node, move) {
+  node.addEventListener('keydown', event => {
+    const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -5, PageUp: 5 }[event.key];
+    const to = { Home: 0, End: 1 }[event.key];
+    if (by === undefined && to === undefined) return;
+    event.preventDefault();
+    move(by, to);
+  });
+}
+keys($('split'), (by, to) => setSplit(to === undefined ? state.split + by * 4 : to * 100));
+keys($('playhead'), (by, to) => seek(to === undefined ? state.tick + by * library.bin_ticks : to * TICKS));
+$('play').addEventListener('click', () => play(!state.playing));
+
+/* Stutters */
+
+function drawEvents() {
+  $('stutter').hidden = true;
+  $('events').replaceChildren(...['a', 'b'].flatMap(side => launchOf(side).events.map(event => {
+    const kind = event.stutter ? 'Stutter' : 'Longest frame';
+    const button = element('button', {
+      type: 'button', className: `event ${side}${event.stutter ? ' stutter' : ''}`,
+      'aria-label': `${kind}, ${state[side].name}: ${event.ms} ms at ${(event.tick / 20).toFixed(1)} seconds`,
+    }, element('span'));
+    button.style.setProperty('--at', event.tick / TICKS);
+    button.addEventListener('click', () => {
+      seek(event.tick);
+      inspect(side, event, kind);
+    });
+    return button;
+  })));
 }
 
-document.addEventListener('click', event => {
-  const button = event.target.closest('[data-dialog]');
-  if (button) openDialog(button.dataset.dialog);
-});
-document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
-document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
-  if (event.target === dialog) dialog.close();
-}));
-const stateFields = { 'filter-family': 'family', 'filter-tier': 'tier', 'filter-memory': 'memory', 'filter-shader': 'shader', 'filter-mc': 'mc', 'sort-by': 'sort' };
-
-function saveState() {
-  const params = new URLSearchParams();
-  for (const [id, key] of Object.entries(stateFields)) if (byId(id).value && !(id === 'sort-by' && byId(id).selectedIndex === 0)) params.set(key, byId(id).value);
-  if (byId('filter-stable').checked) params.set('stable', '1');
-  if (benchA) params.set('a', benchA);
-  if (benchB) params.set('b', benchB);
-  const query = params.toString();
-  try {
-    history.replaceState(null, '', query ? '?' + query : location.pathname);
-  } catch {}
+function inspect(side, event, kind) {
+  const other = side === 'a' ? 'b' : 'a';
+  const twin = event.stutter && launchOf(other).events.find(e => e.stutter && Math.abs(e.tick - event.tick) < 10);
+  const why = event.stutter
+    ? twin
+      ? 'The other flight stuttered within half a second of the same spot, so blame the place, not the setup.'
+      : 'More than twice its neighbours. The other flight was smooth here.'
+    : 'The slowest frame of this flight, but too close to its neighbours to call a stutter.';
+  const bars = element('div', { className: `bars ${side}`, ariaHidden: 'true' });
+  event.around.forEach((ms, i) => {
+    const bar = element('i', { className: i === event.at ? 'worst' : '' });
+    bar.style.height = `${(ms / Math.max(...event.around)) * 100}%`;
+    bars.append(bar);
+  });
+  const panel = $('stutter');
+  panel.style.setProperty('--at', event.tick / TICKS);
+  panel.replaceChildren(
+    element('p', {}, element('b', {}, `${state[side].name}: ${event.ms} ms`), ` ${kind.toLowerCase()} at ${(event.tick / 20).toFixed(1)} s`),
+    bars, element('p', {}, why));
+  panel.hidden = false;
 }
 
-function loadState() {
+/* Target frame rate, shared by the flight and the chooser */
+
+function setTarget(target) {
+  state.target = target;
+  const budget = 1000 / target;
+  for (const input of all('[name=target], [name=hold]')) input.checked = Number(input.value) === target;
+  $('budget').setAttribute('d', `M0 ${budget.toFixed(2)}H${TICKS}`);
+  const label = $('budget-label');
+  label.style.setProperty('--ms', Math.min(budget, 13.4));
+  label.replaceChildren(`${target} FPS`, element('i', {}, ` needs ${budget.toFixed(1)} ms${budget > 13.6 ? ', above this chart' : ''}`));
+  ladder();
+}
+for (const input of all('[name=target], [name=hold]')) input.addEventListener('change', () => setTarget(Number(input.value)));
+
+/* Changing a setup */
+
+let picking = 'a';
+function openPicker(side) {
+  picking = side;
+  $('picker-title').textContent = side === 'a' ? 'Choose the left picture' : 'Choose the right picture';
+  $('choices').replaceChildren(...library.setups.map(setup => {
+    const button = element('button', { type: 'button', 'aria-pressed': String(state[side] === setup) },
+      element('img', { src: setup.file ? `assets/frames/${setup.file}-480.webp` : setup.screenshot, alt: '', width: 480, height: 270 }),
+      element('b', {}, setup.name), element('small', {}, setup.what),
+      element('small', {}, `${setup.launches[0].fps.toFixed(1)} FPS average`));
+    button.addEventListener('click', () => { choose(side, setup.id); $('picker').close(); });
+    return element('li', {}, button);
+  }));
+  $('picker').showModal();
+}
+for (const button of all('[data-pick]')) button.addEventListener('click', () => openPicker(button.dataset.pick));
+$('picker').addEventListener('click', event => event.target === $('picker') && $('picker').close());
+
+/* For this Mac */
+
+const REFERENCE = library.setups[0].hardware;
+const CORES = library.chips;
+const SCREENS = [
+  ['MacBook Pro 14-inch', [3024, 1898], 120], ['MacBook Pro 16-inch', [3456, 2234], 120],
+  ['MacBook Air 13-inch', [2560, 1664], 60], ['MacBook Air 15-inch', [2880, 1864], 60],
+  ['iMac 24-inch', [4480, 2520], 60], ['Studio Display 5K', [5120, 2880], 60],
+  ['4K monitor', [3840, 2160], null], ['1440p monitor', [2560, 1440], null], ['1080p monitor', [1920, 1080], null],
+];
+const chipName = chip => `${chip.family}${chip.tier === 'base' ? '' : ' ' + chip.tier[0].toUpperCase() + chip.tier.slice(1)}`;
+
+function fillPickers() {
+  $('chip').append(...CORES.map((chip, i) => element('option', { value: i }, chipName(chip))));
+  $('screen').append(...SCREENS.map(([name], i) => element('option', { value: i }, name)));
   const params = new URLSearchParams(location.search);
-  for (const [id, key] of Object.entries(stateFields)) {
-    const wanted = params.get(key);
-    const select = byId(id);
-    if (wanted && [...select.options].some(option => option.value === wanted)) select.value = wanted;
-  }
-  byId('filter-stable').checked = params.get('stable') === '1';
-  benchA = params.get('a');
-  benchB = params.get('b');
+  const family = params.get('family') || REFERENCE.family;
+  const tier = params.get('tier') || (params.get('family') ? 'base' : REFERENCE.tier);
+  $('chip').value = Math.max(0, CORES.findIndex(c => c.family === family && c.tier === tier));
+  $('screen').value = 0;
 }
 
-[...Object.keys(stateFields), 'filter-stable'].forEach(id => byId(id).addEventListener('change', () => {
-  visibleStandardCount = pageSize;
-  visibleEarlierCount = pageSize;
-  saveState();
-  render();
-  renderBench();
-}));
-byId('copy-link').addEventListener('click', async () => {
-  try {
-    await copyText(location.href);
-    byId('copy-link-status').textContent = 'Link copied.';
-  } catch {
-    byId('copy-link-status').textContent = 'Copy the address bar instead.';
-  }
-});
-byId('show-more').addEventListener('click', () => {
-  visibleStandardCount += pageSize;
-  render();
-});
-byId('show-more-earlier').addEventListener('click', () => {
-  visibleEarlierCount += pageSize;
-  render();
-});
-
-async function load() {
-  try {
-    const response = await fetch('data.json');
-    if (!response.ok) throw new Error('Data request failed');
-    const data = await response.json();
-    if (!Array.isArray(data.entries)) throw new Error('Invalid evidence index');
-    entries = data.entries.filter(entry => entry && entry.metadata && entry.runs);
-  } catch {
-    loadFailed = true;
-    byId('load-status').textContent = 'Could not load the setup library.';
-    render();
-    renderBench();
-    return;
-  }
-  populateFilters();
-  loadState();
-  render();
-  renderBench();
+// Chrome names the chip in its WebGL renderer string. Read when the section is near, never sent.
+function detect() {
+  const screen = SCREENS.findIndex(([, [w, h]]) => Math.abs(w - devicePixelRatio * window.screen.width) < 2 && Math.abs(h - devicePixelRatio * window.screen.height) < 70);
+  if (screen >= 0) $('screen').value = screen;
+  if (new URLSearchParams(location.search).has('family')) return ladder();
+  const gl = document.createElement('canvas').getContext('webgl');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  const match = /Apple ([MA]\d+)(?: (Pro|Max|Ultra))?/.exec(name);
+  const chip = match ? CORES.findIndex(c => c.family === match[1] && c.tier === (match[2] || 'base').toLowerCase()) : -1;
+  if (chip >= 0) $('chip').value = chip;
+  ladder();
 }
 
-byId('copy-prompt').addEventListener('click', async () => {
+const AXIS = [55, 125];
+const along = fps => `${((Math.min(Math.max(fps, AXIS[0]), AXIS[1]) - AXIS[0]) / (AXIS[1] - AXIS[0])) * 100}%`;
+
+function ladder() {
+  if (!$('chip').options.length) return;
+  const chip = CORES[$('chip').value];
+  const [screenName, pixels, refresh] = SCREENS[$('screen').value];
+  const sameChip = chip.family === REFERENCE.family && chip.tier === REFERENCE.tier;
+  const flown = sameChip && $('screen').value === '0';
+  const { target } = state;
+  const cores = `${Math.min(...chip.gpu)}${chip.gpu.length > 1 ? ' to ' + Math.max(...chip.gpu) : ''} GPU cores`;
+
+  if (flown) {
+    $('basis').textContent = 'Measured on this chip and screen.';
+    $('basis-why').textContent = 'My M4 has 10 GPU cores. Some M4 Macs have 8, and I haven\'t flown one of those.';
+  } else if (sameChip) {
+    $('basis').textContent = 'Worked out, not flown.';
+    $('basis-why').textContent = `I flew at 3024 by 1898. The ${screenName} draws ${(pixels[0] * pixels[1] / (3024 * 1898)).toFixed(1)} times as many pixels, and I adjusted each frame by the 1.9 ms per million pixels fitted in the experiment log. Sildur's costs about 1.6 times that, from only three measurements.`;
+  } else {
+    $('basis').textContent = `Nobody has flown this route on an ${chipName(chip)}.`;
+    $('basis-why').textContent = `It has ${cores} against this M4's 10. That doesn't convert to FPS: at 32 chunks about 70% of the frame is terrain, not shading. So these are the M4's results, with how fast your Mac would have to be next to it.`;
+  }
+  if (refresh && target > refresh) $('basis-why').textContent += ` This screen refreshes ${refresh} times a second, so frames past ${refresh} FPS won't be seen.`;
+
+  const rows = library.setups.map(setup => {
+    const run = setup.launches[0];
+    const numbers = flown ? run : estimate(setup, run, pixels) || run;
+    return { setup, numbers, state: holds(numbers.worst, target) };
+  }).sort((x, y) => y.numbers.worst - x.numbers.worst);
+
+  $('ladder').replaceChildren(...rows.map(({ setup, numbers, state: fit }) => {
+    const speed = target / numbers.worst;
+    const words = sameChip
+      ? { yes: `Holds ${target}`, close: `Too close to ${target} to promise`, no: `Drops below ${target}` }[fit]
+      : speed <= 0.97 ? `Fine even at ${speed.toFixed(2)} times the M4's speed` : `Needs ${speed.toFixed(2)} times the M4's speed`;
+    const bar = element('div', { className: 'span' });
+    bar.style.left = along(numbers.worst);
+    bar.style.right = `calc(100% - ${along(numbers.fps)})`;
+    const axis = element('div', { className: 'axis', role: 'img', 'aria-label': `Slowest five seconds ${numbers.worst.toFixed(0)} FPS, average ${numbers.fps.toFixed(0)} FPS` }, bar,
+      element('span', { className: 'low' }, numbers.worst.toFixed(0)), element('span', { className: 'high' }, numbers.fps.toFixed(0)), element('i', { className: 'goal' }));
+    axis.style.setProperty('--low', along(numbers.worst));
+    axis.style.setProperty('--high', along(numbers.fps));
+    axis.style.setProperty('--goal', along(target));
+    const compare = element('button', { type: 'button', className: 'act quiet' }, 'Put it in the picture');
+    compare.addEventListener('click', () => {
+      if (state.a !== setup) choose('b', setup.id);
+      setSplit(state.a === setup ? 85 : 15);
+      flight.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+    });
+    return element('li', { className: `${sameChip ? fit : 'unknown'}${flown ? '' : ' hollow'}` },
+      element('img', { src: setup.file ? `assets/frames/${setup.file}-480.webp` : setup.screenshot, alt: '', width: 480, height: 270, loading: 'lazy' }),
+      element('div', { className: 'who' }, element('h3', {}, setup.name), element('p', {}, setup.look || setup.what)),
+      element('div', { className: 'fit' }, element('strong', {}, words), axis), compare);
+  }));
+}
+for (const id of ['chip', 'screen']) $(id).addEventListener('change', ladder);
+
+/* Trust */
+
+const REACH = 20;
+const place = delta => `${((Math.min(Math.max(delta, -REACH), REACH) + REACH) / (2 * REACH)) * 100}%`;
+
+function forest() {
+  const by = document.querySelector('[name=count]:checked').value;
+  const control = library.setups.find(s => s.kind === 'control');
+  if (!control) return;
+  const rows = library.repeats.map(r => ({ ...r, name: `${control.name} against itself`, same: true }));
+  for (const setup of library.setups) {
+    if (setup === control) continue;
+    const key = [`${setup.id}:${control.id}`, `${control.id}:${setup.id}`].find(k => library.pairs[k]);
+    if (!key) continue;
+    const sign = key.startsWith(setup.id) ? 1 : -1;
+    rows.push({ ...library.pairs[key], delta: library.pairs[key].delta * sign, name: `${setup.name} against ${control.name}` });
+  }
+  const nodes = $('forest').children.length === rows.length ? [...$('forest').children] : rows.map(() => element('div', { className: 'contrast' }, element('span'), element('div', {}, element('i')), element('strong')));
+  rows.forEach((row, i) => {
+    const [label, lane, call] = nodes[i].children;
+    const certain = by === 'flight' ? Math.abs(row.delta) > row.flight : row.verdict === 'real';
+    const lo = row.delta - row[by];
+    const hi = row.delta + row[by];
+    label.textContent = row.name;
+    lane.style.setProperty('--at', place(row.delta));
+    lane.firstChild.style.left = place(lo);
+    lane.firstChild.style.right = `calc(100% - ${place(hi)})`;
+    call.textContent = `${row.delta > 0 ? '+' : '−'}${Math.abs(row.delta).toFixed(1)}, ${certain ? (row.same ? 'called real, wrongly' : 'called real') : 'called a tie'}`;
+    nodes[i].className = `contrast${certain ? ' certain' : ''}${certain && row.same ? ' wrong' : ''}`;
+  });
+  if (!nodes[0].parentNode) $('forest').replaceChildren(...nodes);
+}
+for (const input of all('[name=count]')) input.addEventListener('change', forest);
+
+/* Copy buttons */
+
+for (const button of all('[data-copy]')) button.addEventListener('click', async () => {
+  const text = $(button.dataset.copy);
   try {
-    await copyText(byId('agent-prompt').textContent);
-    byId('copy-status').textContent = 'Copied. Paste it into your agent.';
+    await navigator.clipboard.writeText(text.textContent);
+    $('copied').textContent = 'Copied.';
   } catch {
-    byId('copy-status').textContent = 'Select and copy the prompt above.';
+    text.hidden = false;
+    getSelection().selectAllChildren(text);
+    $('copied').textContent = 'Your browser blocked copying. The text is selected instead.';
   }
 });
-load();
+
+/* Start */
+
+const params = new URLSearchParams(location.search);
+const wanted = key => library.setups.find(s => params.get(key) && (s.digest || s.id).startsWith(params.get(key)));
+const [first, second] = library.opening.map(id => setups.get(id));
+state.a = wanted('a') || first;
+state.b = wanted('b') || (state.a === second ? first : second);
+if (state.a === state.b) state.b = state.a === first ? second : first;
+if (state.a !== first) showPicture('a', state.a);
+if (state.b !== second) showPicture('b', state.b);
+
+measure();
+new ResizeObserver(() => { measure(); wake(); }).observe($('deck'));
+addEventListener('resize', () => { measure(); wake(); });
+fillPickers();
+showPair();
+ladder();
+forest();
+new IntersectionObserver((entries, observer) => {
+  if (entries.some(e => e.isIntersecting)) { observer.disconnect(); detect(); }
+}, { rootMargin: '400px' }).observe($('choose'));
+
+if (still.matches) {
+  wake();
+} else {
+  // One opening move: the gates light in order and the flight plays through once.
+  flight.classList.add('arriving');
+  state.tick = 88;
+  play(true);
+}
+document.addEventListener('visibilitychange', () => { last = 0; });

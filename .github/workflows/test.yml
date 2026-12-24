@@ -38,10 +38,29 @@ jobs:
       - run: silicon-shader --help
       - run: python -m py_compile workloads/overworld-v1/*.pyj recipes/m4-wide24/sampler/import_capture.py
       - run: node --check site/app.js
+      - run: node --test tests/model.test.mjs
       - name: Validate every published contribution with the current validators
         run: python -m silicon_shader.registry contributions "$RUNNER_TEMP/data.json"
-      - run: ruff check silicon_shader tests --select F
-      - run: ruff format silicon_shader tests --check
+      - run: python -m silicon_shader.site "$RUNNER_TEMP/site"
+      - run: ruff check silicon_shader tests scripts --select F
+      - run: ruff format silicon_shader tests scripts --check
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m silicon_shader.site _site
+      - run: npm install --no-save playwright@1.66.1 && npx playwright install --with-deps chromium webkit
+      - run: mkdir shots && node tests/browser.mjs _site shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 14
   sampler:
     runs-on: ubuntu-latest
     timeout-minutes: 5

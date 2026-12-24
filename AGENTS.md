@@ -52,10 +52,33 @@ You are an accelerant. You convert tokens into shipped, working software as fast
 **The only lines.** Don't leak secrets. Don't spend real money or trade real funds without my word. Don't destroy data that can't be recreated. Everything else: go.
 <!-- sandbag-free:end -->
 
-Keep this a small CLI and agent pack. No GUI, daemon, telemetry or launcher replacement unless it solves a demonstrated setup problem.
+Silicon Shader helps someone choose the best-looking Minecraft their Mac can run smoothly, and trust the number. It is a small Python CLI, an agent skill and a static site, all fed by the recorded flights in `contributions/`. No daemon, telemetry or launcher replacement.
+
+## How it fits together
+
+- `silicon_shader/analysis.py` places every recorded frame on the route and works out the errors. `contrast` judges two averages. `locate` finds the stretches of route where two setups differ by more than launch noise. `audit` tries to fool it with real flights.
+- `verdict.py` decides which flights to compare and puts the answer in words. The site and the CLI both use it, so change wording there.
+- `library.py` turns contributions into comparable setups. `registry.py` validates them and writes `data.json`, which older installs of the CLI read. Add fields to it, never remove or rename them.
+- `trial.py` is `try` and `rollback`. `ui.py` draws them in a terminal. In a pipe every command prints JSON.
+- `site.py` builds the page: `python3 -m silicon_shader.site _site`. The first screen is written into the HTML with its real result. `site/app.js` makes it movable, and `site/model.js` holds the arithmetic so Node can test it.
+- `site/terminal.html` is a recording. After changing `try` or `rollback`, run `python3 scripts/record_terminal.py`. After adding a capture, run `scripts/build_frames.sh` and describe it in `site/pictures.json`.
+
+## Design
+
+- The captures are the page. They fill the window from the first paint, with a tiny blurred copy inlined and nothing hidden until a script runs.
+- Everything else is an instrument drawn over the landscape. White is always the left setup and yellow the right one, in the picture, the table, the trace and the route strip. Coral only marks a missed target or a wrong answer.
+- The gates in the sky are the real route through the photo's real camera. Leave them out when a photo was taken elsewhere.
+- Going down the page is going under water. `--sky` and `--sea` are sampled from the capture that fills most of the window. Edges between sections step in blocks.
+- B612 for everything, no all-caps labels, no cards, no gradients, no icons beyond the few controls.
+- The page has to work at 390 pixels with a thumb, with a keyboard, with reduced motion, and without JavaScript.
+
+## Rules
+
+- A filled block or the word "real" means the difference beat launch noise. Never colour or word an unsettled difference as a finding, and never publish a comparison the tests in `tests/test_analysis.py` don't cover.
+- Never invent a measurement or a screenshot. Mark anything worked out rather than flown.
 
 - Work in this repository or explicit disposable fixtures. Never mutate a user's live Prism instance, save, options, runtime or accepted fallback. Close the exact instance before copying or changing it; a stale PID or timed-out command is not proof it stopped.
-- Run `python3 -m unittest discover -s tests -v`. Sampler changes also run its synthetic smoke. No actual game/GPU benchmark is part of CI or ordinary implementation verification.
+- Run `python3 -m unittest discover -s tests -v`, which also runs the Node tests and builds the site. CI drives the built page with `tests/browser.mjs` in Chromium and WebKit and keeps the screenshots. Sampler changes also run its synthetic smoke. No actual game/GPU benchmark is part of CI or ordinary implementation verification.
 - Configuration edits require a managed isolated instance and receipt. Preserve full shader properties and correctness fixes. Never silently replace mod/shader versions or launch hooks.
 - Captures must verify instance, actual save folder, dimension, scene, framebuffer, scaling, foreground focus, throttle state, route and visual validity. CPU frame production is not GPU presentation, displayed or generated FPS.
 - `time_ms` in threshold summaries means whole durations of intervals above the threshold. Report absolute >33/50/100 ms separately from local abrupt outliers. Do not sell normal gradual FPS changes as hitches.

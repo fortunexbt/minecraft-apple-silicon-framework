@@ -2,185 +2,204 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Minecraft Java shader setups for Apple silicon Macs. Every setup flew the same seeded route and posed for the same frame, so you can compare the picture and the measured frame pacing side by side.">
-  <title>Silicon Shader, shader setups compared on Apple silicon</title>
-  <meta name="theme-color" content="#1e2226">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Silicon Shader: the best-looking Minecraft your Mac can run smoothly</title>
+  <meta name="description" content="Compare Minecraft shader setups for Apple silicon on one recorded flight. Drag the picture, scrub the frame times, and see which FPS gaps are real and which are luck.">
+  <meta name="theme-color" content="{{a.sky}}">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://fortunexbt.github.io/minecraft-apple-silicon-framework/">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="icon" type="image/png" href="favicon.png" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="site.webmanifest">
-  <link rel="preload" href="assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/b612-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/b612-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="app.js">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Silicon Shader">
-  <meta property="og:title" content="Minecraft shader setups, compared on Apple silicon">
-  <meta property="og:description" content="Same seed, same flight, same frame. Compare shader setups side by side with their measured frame pacing, then let your agent try one in an isolated copy of your game.">
+  <meta property="og:title" content="The best-looking Minecraft your Mac can run smoothly">
+  <meta property="og:description" content="Shader setups for Apple silicon, flown over one recorded route. See which FPS gaps are real and which are luck.">
   <meta property="og:url" content="https://fortunexbt.github.io/minecraft-apple-silicon-framework/">
   <meta property="og:image" content="https://fortunexbt.github.io/minecraft-apple-silicon-framework/assets/social-card.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Two Minecraft shader setups split by a divider over the same desert village frame, with their measured FPS and frame times beside them.">
+  <meta property="og:image:alt" content="One Minecraft bay under two shader setups, split down the middle of the player, with the recorded flight path drawn in the sky.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Minecraft shader setups, compared on Apple silicon">
-  <meta name="twitter:description" content="Same seed, same flight, same frame. Compare shader setups and their measured frame pacing side by side.">
-  <meta name="twitter:image" content="https://fortunexbt.github.io/minecraft-apple-silicon-framework/assets/social-card.jpg">
-  <meta name="twitter:image:alt" content="Two Minecraft shader setups split by a divider over the same desert village frame, with their measured FPS and frame times beside them.">
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
 </head>
-<body>
-  <a class="skip" href="#library">Skip to the full library</a>
-  <header class="bar">
-    <a class="brand" href="./" aria-label="Silicon Shader home"><img src="favicon.png" width="22" height="22" alt=""><span>Silicon Shader</span></a>
-    <nav aria-label="Main navigation">
-      <a href="#library">Library</a>
-      <button type="button" class="link" data-dialog="rules">How to read a result</button>
-      <button type="button" class="link" data-dialog="participate">Tune my setup</button>
+<body style="--sky:{{b.sky}};--sea:{{b.sea}}">
+<a class="skip" href="#choose">Skip to the setup chooser</a>
+<main>
+<section class="flight" id="flight" aria-label="Compare two setups">
+  <div class="side a" style="--sea:{{a.sea}}">
+    <div class="scene" style="background-image:url({{a.tiny}})">{{a.picture}}</div>
+    <div class="water"></div>
+  </div>
+  <div class="side b" style="--sea:{{b.sea}}">
+    <div class="scene" style="background-image:url({{b.tiny}})">{{b.picture}}</div>
+    <div class="water"></div>
+  </div>
+  <svg class="gates" id="gates" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  <svg class="craft" id="craft" viewBox="0 0 1920 1080" aria-hidden="true"><path></path><path></path></svg>
+
+  <div class="split" id="split" role="slider" tabindex="0" aria-label="Divider between the two pictures" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+    <span class="tag left" data-a="name">{{a.name}}</span>
+    <span class="tag right" data-b="name">{{b.name}}</span>
+    <span class="grip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 3 12l6 6M15 6l6 6-6 6"/></svg></span>
+  </div>
+
+  <header class="top">
+    <a class="brand" href="./">Silicon Shader<span>The best-looking Minecraft your Mac can run smoothly</span></a>
+    <nav aria-label="Page">
+      <a href="#choose">For this Mac</a>
+      <a href="#trust">Trust the number</a>
+      <a href="#try">Try one</a>
       <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework">GitHub</a>
     </nav>
   </header>
 
-  <main>
-    <section class="bench" aria-labelledby="bench-title">
-      <div class="bench-intro">
-        <h1 id="bench-title">Minecraft shader setups for Apple silicon, flown over one route and compared frame by frame.</h1>
-        <p>Every standard setup used the same seeded world, the same scripted flight and the same front-facing portrait. Drag the divider to compare the picture, then check what it cost.</p>
-      </div>
+  <div class="stutter" id="stutter" hidden></div>
 
-      <div class="bench-grid">
-        <figure id="stage" class="stage" data-mode="empty">
-          <div class="stage-frame">
-            <img id="stage-a" class="stage-img" alt="" decoding="async" fetchpriority="high" hidden>
-            <img id="stage-b" class="stage-img stage-img-b" alt="" decoding="async" hidden>
-            <div class="stage-divider" aria-hidden="true"><span class="stage-grip"></span></div>
-            <span id="stage-tag-a" class="stage-tag tag-a" hidden></span>
-            <span id="stage-tag-b" class="stage-tag tag-b" hidden></span>
-            <input id="wipe" class="wipe" type="range" min="0" max="100" step="0.5" value="50" aria-label="Divider position between the two screenshots" hidden>
-            <p id="stage-empty" class="stage-empty">Loading the standard-route setups.</p>
-          </div>
-          <figcaption id="stage-caption">Seed 20260929, standard front-facing portrait. Screenshots use the <a href="https://faithfulpack.net/">Faithful 32x</a> resource pack.</figcaption>
-        </figure>
-
-        <div class="rail-wrap">
-          <h2 class="rail-title" id="rail-title">Standard-route setups</h2>
-          <ul id="rail" class="rail" aria-labelledby="rail-title"></ul>
+  <div class="deck" id="deck">
+    <div class="verdict" aria-live="polite">
+      <h1 id="verdict">{{title}}</h1>
+      <p id="reason">{{body}}</p>
+    </div>
+    <table class="runs">
+      <thead><tr><th scope="col"><span class="sr">Setup</span></th><th scope="col">FPS</th><th scope="col">Slowest 5&nbsp;s</th><th scope="col">Here, ms</th></tr></thead>
+      <tbody>
+        <tr class="a"><th scope="row"><button type="button" data-pick="a"><b data-a="name">{{a.name}}</b><i>Change</i></button><small data-a="what">{{a.what}}</small></th><td data-a="fps">{{a.fps}}</td><td data-a="worst">{{a.worst}}</td><td data-a="now"></td></tr>
+        <tr class="b"><th scope="row"><button type="button" data-pick="b"><b data-b="name">{{b.name}}</b><i>Change</i></button><small data-b="what">{{b.what}}</small></th><td data-b="fps">{{b.fps}}</td><td data-b="worst">{{b.worst}}</td><td data-b="now"></td></tr>
+      </tbody>
+    </table>
+    <div class="instrument">
+      <div class="controls">
+        <button type="button" class="play" id="play" aria-label="Play the flight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
+        <div class="aim" role="radiogroup" aria-label="Aim for"><span class="ask-for" aria-hidden="true">Aim for</span>
+          <label><input type="radio" name="target" value="60"><span>60</span></label>
+          <label><input type="radio" name="target" value="90" checked><span>90</span></label>
+          <label><input type="radio" name="target" value="120"><span>120</span></label>
+          <span aria-hidden="true">FPS</span>
         </div>
-        <aside id="readout" class="readout" aria-labelledby="readout-title">
-          <h2 id="readout-title" class="sr-only">Measured results</h2>
-          <div id="readout-body"></div>
-        </aside>
-
+        <p class="here" id="here">Each block below is a seventh of the route. A filled block is a lead bigger than launch noise, and its gates in the sky take the same colour.</p>
       </div>
-    </section>
-
-    <section class="library" id="library" aria-labelledby="library-title">
-      <div class="library-heading">
-        <h2 id="library-title">The full library</h2>
-        <p class="section-note">New submissions share one flight route and one front-facing screenshot location. Shaders, resolution and hardware still differ, so compare those details too. Entries are self-reported, not certified.</p>
-        <p id="count" class="setup-count" aria-live="polite">Loading setups.</p>
+      <div class="trace" id="trace">
+        <svg class="under-a" viewBox="0 -13.6 420 6" preserveAspectRatio="none" aria-hidden="true"><path class="band a" data-path="a.band" d="{{a.band}}" transform="scale(1 -1)"/></svg>
+        <svg class="under-b" viewBox="0 -13.6 420 6" preserveAspectRatio="none" aria-hidden="true"><path class="band b" data-path="b.band" d="{{b.band}}" transform="scale(1 -1)"/></svg>
+        <svg viewBox="0 -13.6 420 6" preserveAspectRatio="none" aria-hidden="true"><g transform="scale(1 -1)">
+          <path class="line a" data-path="a.line" d="{{a.line}}"/><path class="line b" data-path="b.line" d="{{b.line}}"/>
+          <path class="budget" id="budget" d="M0 11.11H420"/>
+        </g></svg>
+        <span class="scale" style="--ms:10">10 ms</span><span class="scale" style="--ms:12">12 ms</span>
+        <span class="budget-label" id="budget-label" style="--ms:11.11">90 FPS<i> needs 11.1 ms</i></span>
+        <div id="events"></div>
+        <ol class="stretches" id="stretches" aria-label="Where on the route each setup gains on the other">{{stretches}}</ol>
+        <div class="playhead" id="playhead" role="slider" tabindex="0" aria-label="Position along the flight" aria-valuemin="0" aria-valuemax="21"><span id="clock"></span></div>
       </div>
+    </div>
+  </div>
+</section>
 
-      <div id="filters" class="filters" hidden>
-        <label>Chip family
-          <select id="filter-family"><option value="">All families</option></select>
-        </label>
-        <label>Chip tier
-          <select id="filter-tier"><option value="">All tiers</option></select>
-        </label>
-        <label>Memory
-          <select id="filter-memory"><option value="">Any memory</option></select>
-        </label>
-        <label>Shader
-          <select id="filter-shader"><option value="">All shaders</option></select>
-        </label>
-        <label>Minecraft
-          <select id="filter-mc"><option value="">Any version</option></select>
-        </label>
-        <label>Sort by
-          <select id="sort-by">
-            <option value="average">Average FPS</option>
-            <option value="worst">Worst five seconds</option>
-            <option value="distance">Farthest view with LOD</option>
-            <option value="cost">Smallest FPS cost</option>
-          </select>
-        </label>
-        <label class="check-control"><input type="checkbox" id="filter-stable"> Worst five seconds held 90 FPS</label>
-        <span class="link-control"><button type="button" id="copy-link" class="link">Copy link to this view</button><span id="copy-link-status" role="status" class="fine"></span></span>
-      </div>
-
-      <p id="load-status" class="sr-only" role="status">Loading setup library.</p>
-      <noscript><p class="empty-state">The setup library needs JavaScript. The published data is in <a href="data.json">data.json</a> and every entry links to its recipe and evidence on GitHub.</p></noscript>
-      <div id="results" class="setup-list"></div>
-      <div class="pagination-controls">
-        <button id="show-more" class="button" type="button" hidden>Show more setups</button>
-      </div>
-      <div id="empty-state" class="empty-state" hidden></div>
-
-      <details id="earlier-routes" class="earlier-routes" hidden>
-        <summary><span>Earlier routes</span><span id="earlier-count"></span></summary>
-        <p>These setups were measured on different routes or before the standard was introduced. Their FPS is not directly comparable with standard-route results, so they stay out of the comparison above.</p>
-        <div id="earlier-results" class="setup-list"></div>
-        <div class="pagination-controls">
-          <button id="show-more-earlier" class="button" type="button" hidden>Show more earlier routes</button>
+<section class="choose" id="choose">
+  <div class="horizon" role="img" aria-label="Far Horizon from above the village: a wide blue bay, blocky savanna hills and snow on the skyline."><p>Far Horizon from above the village</p></div>
+  <div class="page">
+    <div class="ask">
+      <h2>Which one for this Mac?</h2>
+      <p>I've flown this route on one machine, a base M4 MacBook Pro with 10 GPU cores. Set your chip and screen, and I'll separate what was measured from what wasn't.</p>
+      <div class="pickers">
+        <label>Chip <select id="chip"></select></label>
+        <label>Screen <select id="screen"></select></label>
+        <div class="aim" role="radiogroup" aria-label="Hold at least"><span class="ask-for" aria-hidden="true">Hold at least</span>
+          <label><input type="radio" name="hold" value="60"><span>60</span></label>
+          <label><input type="radio" name="hold" value="90" checked><span>90</span></label>
+          <label><input type="radio" name="hold" value="120"><span>120</span></label>
+          <span aria-hidden="true">FPS</span>
         </div>
-      </details>
+      </div>
+    </div>
+    <div class="basis" aria-live="polite"><strong id="basis"></strong><p id="basis-why"></p></div>
+    <ol class="ladder" id="ladder"></ol>
+  </div>
+</section>
 
-      <aside class="contribute-note">
-        <p>Have a setup to share? Useful recipes and honest results help the next player get started.</p>
-        <button class="button button-primary" type="button" data-dialog="participate">Share or tune a setup</button>
-      </aside>
-    </section>
-  </main>
+<section class="trust" id="trust"><div class="page">
+  <h2>How far to trust a small gap</h2>
+  <div class="columns">
+    <div>
+      <p>{{trust.launches}}</p>
+      <p>{{trust.lesson}}</p>
+      <p>{{trust.rates}}</p>
+    </div>
+    <figure>
+      <div class="aim count" role="radiogroup" aria-label="Count the noise"><span class="ask-for" aria-hidden="true">Count the noise</span>
+        <label><input type="radio" name="count" value="flight"><span>inside the flight</span></label>
+        <label><input type="radio" name="count" value="total" checked><span>between launches too</span></label>
+      </div>
+      <div class="forest" id="forest"></div>
+      <figcaption>Difference in average FPS, with its 95% interval. Shaded: under 5 FPS, which I always call a tie.</figcaption>
+    </figure>
+  </div>
+  <h2 class="second">Can it find a slowdown I hid?</h2>
+  <div class="columns">
+    <div>
+      <p>The strip on the first screen says where two setups differ, so it needs its own test. Relaunching mostly lifts or lowers a whole flight. That shift cancels when I compare one stretch with the rest of the same flight, which is how two setups can tie overall and still differ over the bay.</p>
+      <p>{{audit.same}}</p>
+      <p>Then I slowed the recorded frames in one stretch at a time and checked whether it pointed there. {{audit.elsewhere}}</p>
+      <p>Each shared setup has flown once, so a second flight could still prove a filled block wrong. Far Horizon's one flight does gain over the beach and lose over the open bay against all five other borderless flights, though only four of those beach gaps and three of the bay gaps are bigger than luck.</p>
+    </div>
+    <figure>
+      <table class="found"><thead><tr><th scope="col">Hidden slowdown</th><th scope="col">Found in the right stretch</th></tr></thead><tbody>{{audit.rows}}</tbody></table>
+      <figcaption>Seven stretches, six pairings of the three launches. Launch noise is worked out without the flight being tested.</figcaption>
+    </figure>
+  </div>
+</div></section>
 
-  <footer class="site-footer">
-    <nav aria-label="Footer navigation">
-      <a href="data.json" download>Open data</a>
-      <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/docs/CHALLENGE.md">How contributions work</a>
-      <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/issues">Contribute</a>
-      <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/THIRD_PARTY.md">Credits</a>
-    </nav>
-    <small>Independent community project. Not affiliated with Mojang, Microsoft, Apple or Yukon. Not an official Minecraft product. No analytics or automatic uploads. Shared performance is community evidence, so check the setup and scene before comparing results. Screenshot textures from <a href="https://faithfulpack.net/">Faithful 32x</a>.</small>
-  </footer>
-
-  <dialog id="participate" aria-labelledby="participate-title">
-    <button class="close" type="button" aria-label="Close">×</button>
-    <h2 id="participate-title">Let your agent help</h2>
-    <p>Give this prompt to Codex, Claude Code, or your preferred coding agent. It starts with your launcher, mods and image-quality preferences.</p>
-    <pre id="agent-prompt">Use https://github.com/fortunexbt/minecraft-apple-silicon-framework and follow silicon_shader/skills/silicon-shader/SKILL.md. Detect my Mac, launcher, existing Minecraft session, loader, mods, harness, image quality and compatible community recipes. Preserve my worlds, current settings and any game already in use; adapt one compatible setup in an isolated copy, keeping current image quality as the default floor.
-
-For automatic performance comparison, require a supported game-control harness and the pinned disposable world. Run one matched baseline and one candidate on the same seed and fixed flight path; no manual steering or substitute terrain. Use brief in-game phase messages before measurement and after each capture. Announce the upcoming flight during warm-up; keep timed frames free of new chat messages or screenshots. Explain the candidate switch and final portrait outside measurement. Keep the repeat comparison under five minutes. If the world or supported controls are unavailable, finish setup and report performance as unmeasured instead of interrupting a running game.
-
-After testing, take exactly one candidate screenshot from the shared front-facing view. Prepare a data-only submission with observed hardware, launcher/mods, agent/model/harness, recipe, screenshot and validated timing. Publishing is optional: publish only when this task already authorizes it; once authorized, do not ask again. Otherwise leave the validated draft local. Changes to code or toolkit still go through review.</pre>
-    <button id="copy-prompt" class="button button-primary" type="button">Copy agent prompt</button>
-    <span id="copy-status" class="copy-status" role="status"></span>
-    <p class="fine">Public comparisons use the pinned standard workload shown by <code>silicon-shader challenge workload</code>. A compatible harness and save may take time to prepare. No performance result is assumed until the route receipt validates.</p>
-    <details class="manual-install">
-      <summary>Prefer the manual CLI?</summary>
-      <p>Requires Python 3.10+ and Minecraft Java. Use a Python environment to avoid changing your system packages.</p>
-      <pre>git clone https://github.com/fortunexbt/minecraft-apple-silicon-framework.git
+<section class="try" id="try">
+  <div class="page">
+    <h2>Try one, then put it back</h2>
+    <p>The command copies your Minecraft folder, changes the settings in the copy and prints a receipt. Your own game is checked before and after, and rollback restores the copy from the receipt.</p>
+    <div class="terminal" tabindex="0" role="region" aria-label="Recorded terminal session"><pre>{{terminal}}</pre></div>
+    <div class="commands">
+      <pre id="commands">git clone https://github.com/fortunexbt/minecraft-apple-silicon-framework.git
 cd minecraft-apple-silicon-framework
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install .</pre>
-      <p><a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/docs/WORKFLOW.md">Optimise your setup</a>, or <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/docs/CHALLENGE.md#cli-and-hosted-board">submit an experiment</a>.</p>
-      <p class="fine">Publishing uses <a href="https://cli.github.com/">GitHub CLI</a> and your existing GitHub login. Data-only submissions pass automatic consistency checks before appearing in the library, and performance remains contributor-reported. Changes to code and the toolkit still go through maintainer review.</p>
-    </details>
-  </dialog>
+python3 -m venv .venv &amp;&amp; .venv/bin/pip install .
+.venv/bin/silicon-shader try</pre>
+      <button type="button" class="act" data-copy="commands">Copy the commands</button>
+      <button type="button" class="act quiet" data-copy="prompt">Copy a prompt for your coding agent</button>
+      <pre id="prompt" hidden>{{prompt}}</pre>
+      <p class="copied" id="copied" role="status"></p>
+    </div>
+    <p class="aside">It needs Python 3.10 and nothing else. It never launches the game, downloads mods or uploads anything. If a setup uses a different shader pack or mod, it lists what you still have to install yourself.</p>
+  </div>
+</section>
 
-  <dialog id="rules" aria-labelledby="rules-title">
-    <button class="close" type="button" aria-label="Close">×</button>
-    <h2 id="rules-title">Check the recipe first</h2>
-    <p>FPS depends on the Mac, shader, scene, resolution and settings. Read the recipe and evidence before comparing two setups.</p>
-    <ol class="how-list">
-      <li>Filter by your chip family, tier and memory.</li>
-      <li>Standard-route setups share the pinned test scene and movement. Compare output and internal resolution, shader settings, view distance and hardware too.</li>
-      <li>Ask your agent to check compatibility and prepare an isolated copy before trying a change.</li>
-    </ol>
-    <p>Each bar is a short CPU frame production measurement, not displayed or generated FPS. The notch on a bar is the matched baseline run from the same session. Run-to-run noise is about 1 to 3 FPS, so treat gaps under about 5 FPS between setups as ties.</p>
-    <p class="fine">Earlier-route setups remain available as recipe ideas. Their FPS cannot be compared directly with the standard route. Captures are contributor-submitted, and an image-quality review is not an independent performance reproduction.</p>
-  </dialog>
+<section class="setups" id="setups"><div class="page">
+  <h2>What each setup changes</h2>
+  <div class="recipes">{{recipes}}</div>
+  <div class="limits">
+    <h3>What these numbers leave out</h3>
+    <p>They time how fast the game produces frames on the CPU side, with a 120 FPS cap. That can differ from what your screen shows, and says nothing about input lag. Each run is a 21 second flight over a prepared world at noon in clear weather, so it won't show you a long session, a new world being generated or a crowded server.</p>
+    <p>Results are self-reported from one Mac. The checks catch a wrong route, a wrong world or an edited file, but nobody has reproduced the runs independently. {{earlier}}</p>
+    <p>Flown a setup on your own Mac? <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/docs/CHALLENGE.md">Share the flight</a> and it joins this page.</p>
+  </div>
+</div></section>
+</main>
+
+<footer>
+  <div class="page">
+    <p>Made by <a href="https://fortunexbt.com">fortunexbt</a>. <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/contributions/README.md">Raw frame times</a>, <a href="data.json">the index</a>, <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/docs/EXPERIMENTS.md">the experiment log</a> and <a href="https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/THIRD_PARTY.md">credits</a> are public.</p>
+    <p>Pictures show Minecraft with <a href="https://modrinth.com/shader/makeup-ultra-fast-shaders">MakeUp Ultra Fast</a> by KDXavier or <a href="https://modrinth.com/shader/sildurs-vibrant-shaders">Sildur's Vibrant Shaders</a>, and textures from <a href="https://faithfulpack.net">Faithful 32x</a>. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft, and not affiliated with Apple.</p>
+  </div>
+</footer>
+
+<dialog id="picker" aria-labelledby="picker-title">
+  <form method="dialog"><h2 id="picker-title"></h2><button type="submit" class="act quiet">Close</button></form>
+  <ul id="choices"></ul>
+</dialog>
+
+<noscript><p class="noscript">The controls need JavaScript. The measurements are in <a href="data.json">data.json</a>.</p></noscript>
+<script type="application/json" id="library">{{data}}</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

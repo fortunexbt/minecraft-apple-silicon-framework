@@ -1,0 +1,11 @@
+{
+  "opening": ["809f46ec986c", "2b95d43aae2c"],
+  "pictures": {
+    "6b58f5016d5d": {"file": "vibrant16", "sky": "#1f4c97", "sea": "#0e3672", "look": "Bright noon, clear blue water, warm sand. The far cliffs are cut off at 16 chunks."},
+    "2b95d43aae2c": {"file": "farhorizon", "sky": "#234f99", "sea": "#0e3672", "look": "The same bright shader with terrain drawn to 256 chunks. The far hills are visibly blocky."},
+    "809f46ec986c": {"file": "max32", "sky": "#365579", "sea": "#1c3448", "look": "Muted and filmic, with soft volumetric clouds and the game's full 32 chunks. Slightly soft at half resolution."},
+    "2ca24ee42443": {"file": "clearwater24", "sky": "#324e71", "sea": "#1a3042", "look": "The muted look at a sharper 60% scale, with stronger reflections in the bay."},
+    "800733af8375": {"file": "wideview", "sky": "#536e94", "sea": "#1d3345", "name": "Wide View", "look": "The muted look with the lightest settings here. Every other setup started from this one.", "elsewhere": true, "recipe": "https://github.com/fortunexbt/minecraft-apple-silicon-framework/blob/main/recipes/m4-wide24/README.md"}
+  },
+  "fallback": {"sky": "#365579", "sea": "#1c3448"}
+}

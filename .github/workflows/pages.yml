@@ -20,12 +20,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - run: python3 -m silicon_shader.registry contributions site/data.json
+      - run: python3 -m silicon_shader.site _site
       - name: Refuse to publish an empty library
-        run: python3 -c "import json; d = json.load(open('site/data.json')); assert d['entries'], 'no entries in the generated index'"
+        run: python3 -c "import json; d = json.load(open('_site/data.json')); assert d['entries'], 'no entries in the generated index'"
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest

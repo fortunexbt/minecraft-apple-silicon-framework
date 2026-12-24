@@ -1,4 +1,4 @@
-"""The public CLI. JSON on stdout; actionable errors on stderr."""
+"""The public CLI. JSON on stdout, except `try`, `compare` and `rollback` in a terminal."""
 
 import argparse
 import json
@@ -17,7 +17,7 @@ from .instances import (
     managed,
     closed,
 )
-from . import capture, loop, challenge, community, catalog
+from . import capture, loop, challenge, community, catalog, trial, ui
 from .doctor import doctor
 
 
@@ -85,7 +85,7 @@ def parser():
     p = argparse.ArgumentParser(
         prog="silicon-shader",
         description="Find, try and share Minecraft shader setups for your Mac.",
-        epilog="Start: discover → doctor INSTANCE → challenge find --this-mac. Use COMMAND --help for details.",
+        epilog="Start with: silicon-shader try",
     )
     s = p.add_subparsers(dest="cmd", required=True)
     d = s.add_parser(
@@ -102,6 +102,24 @@ def parser():
         action="store_true",
         help="Inspect a launcher-neutral game directory",
     )
+    q = s.add_parser("try", help="Try a shared setup in a copy of your game")
+    q.add_argument("name", nargs="?", help="Setup name, e.g. vibrant-16")
+    q.add_argument("--instance", help="Prism instance to copy")
+    q.add_argument("--copy", help="Where the copy goes; must not exist yet")
+    q.add_argument("--closed", action="store_true", help="The game is closed")
+    q.add_argument("--index", help="Read setups from a local data.json")
+    q.add_argument("--prism", help="Prism folder, if it isn't in the usual place")
+    q.add_argument("--json", action="store_true", help="Print JSON, as when piped")
+    q = s.add_parser("compare", help="See where on the route two setups differ")
+    q.add_argument("a", nargs="?", help="Setup name, e.g. max-32")
+    q.add_argument("b", nargs="?", help="Another setup, e.g. far-horizon")
+    q.add_argument("--index", help="Read setups from a local data.json")
+    q.add_argument("--json", action="store_true", help="Print JSON, as when piped")
+    q = s.add_parser("rollback", help="Put a copy's settings back from its receipt")
+    q.add_argument("copy")
+    q.add_argument("receipt", nargs="?", help="Defaults to the latest one")
+    q.add_argument("--closed", action="store_true", help="The game is closed")
+    q.add_argument("--json", action="store_true", help="Print JSON, as when piped")
     q = s.add_parser("setup", help="Create Prism metadata, no game downloads or launch")
     q.add_argument("destination")
     q.add_argument("--minecraft", required=True)
@@ -261,7 +279,87 @@ def parser():
     return p
 
 
+def try_setup(args):
+    """People get a chooser and a report. Pipes and agents get JSON and explicit flags."""
+    plain = args.json or not sys.stdout.isatty()
+    talk = not args.json and ui.interactive()
+    entries, _ = trial.setups(args.index)
+    if not entries:
+        raise ValueError("The index has no setups on the standard route")
+    if args.name:
+        entry = trial.pick(entries, args.name)
+    elif talk:
+        print()
+        entry = ui.choose_setup(entries)
+    else:
+        raise ValueError(
+            "Name a setup: " + ", ".join(entry["slug"] for entry in entries)
+        )
+    if args.instance:
+        source = Path(args.instance).expanduser()
+    else:
+        found = trial.sources(args.prism)
+        if not found:
+            raise ValueError("No Prism instance found; pass --instance PATH")
+        if len(found) > 1 and not talk:
+            raise ValueError("Several Prism instances found; pass --instance PATH")
+        if len(found) > 1:
+            print()
+        source = Path((ui.choose_source(found) if len(found) > 1 else found[0])["path"])
+    copy = (
+        Path(args.copy).expanduser()
+        if args.copy
+        else source.with_name(f"{source.name} {entry['name']}")
+    )
+    if talk and not args.closed:
+        ui.confirm(
+            f'Copy "{source.name}" to "{copy.name}" and change the copy? Close the game first.'
+        )
+        args.closed = True
+    result = trial.start(source, copy, entry, args.closed)
+    if plain:
+        return result
+    ui.report_trial(entry, result)
+
+
+def compare_setups(args):
+    entries, noise = trial.setups(args.index)
+    if not args.b and (args.json or not ui.interactive()):
+        raise ValueError("Name two setups: " + ", ".join(e["slug"] for e in entries))
+    a = (
+        trial.pick(entries, args.a)
+        if args.a
+        else ui.choose_setup(entries, "First setup")
+    )
+    rest = [e for e in entries if e is not a]
+    b = (
+        trial.pick(entries, args.b)
+        if args.b
+        else ui.choose_setup(rest, "Against which?")
+    )
+    result = trial.compare(a, b, noise)
+    if args.json or not sys.stdout.isatty():
+        return result
+    ui.report_compare(a, b, result)
+
+
+def undo_setup(args):
+    if not args.json and ui.interactive() and not args.closed:
+        ui.confirm("Put this copy's settings back? Close the game first.")
+        args.closed = True
+    result = trial.undo(Path(args.copy).expanduser(), args.receipt, args.closed)
+    if args.json or not sys.stdout.isatty():
+        return result
+    ui.report_undo(result)
+
+
 def run(args):
+    if args.cmd == "try":
+        return try_setup(args)
+    if args.cmd == "compare":
+        return compare_setups(args)
+    if args.cmd == "rollback":
+        return undo_setup(args)
     if args.cmd in ("skill", "install-skill"):
         from importlib.resources import files
 
@@ -527,7 +625,11 @@ def run(args):
 
 def main():
     try:
-        emit(run(parser().parse_args()))
+        result = run(parser().parse_args())
+        if result is not None:
+            emit(result)
+    except (ui.Quit, KeyboardInterrupt):
+        print("\n  Nothing was changed.\n")
     except (
         ValueError,
         KeyError,
@@ -539,7 +641,11 @@ def main():
         subprocess.SubprocessError,
     ) as e:
         message = "Missing field " + str(e) if isinstance(e, KeyError) else str(e)
-        print(json.dumps({"ok": False, "error": message}), file=sys.stderr)
+        person = sys.argv[1:2] in (["try"], ["compare"], ["rollback"])
+        if person and sys.stderr.isatty() and "--json" not in sys.argv:
+            print(ui.paint("  " + message, "late"), file=sys.stderr)
+        else:
+            print(json.dumps({"ok": False, "error": message}), file=sys.stderr)
         sys.exit(2)
 
 

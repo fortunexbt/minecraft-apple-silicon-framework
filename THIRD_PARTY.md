@@ -71,7 +71,7 @@ The campaign's stock-version receipt records RenderScale 1.4.0-alpha.6. A later 
 
 ## Website font
 
-The website bundles the Latin subset of [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) as `site/assets/fonts/bricolage-grotesque.woff2`, taken from the `@fontsource-variable/bricolage-grotesque` 5.3.0 package. It is licensed under the SIL Open Font License 1.1, and the licence text ships beside the font as `bricolage-grotesque-OFL.txt`.
+The website bundles the Latin subset of [B612](https://github.com/polarsys/b612) in regular and bold as `site/assets/fonts/b612-400.woff2` and `b612-700.woff2`, taken from the `@fontsource/b612` 5.3.1 package. B612 was drawn for Airbus cockpit displays. It is licensed under the SIL Open Font License 1.1, and the licence text ships beside the fonts as `b612-OFL.txt`.
 
 ## Screenshot and project disclaimer
 

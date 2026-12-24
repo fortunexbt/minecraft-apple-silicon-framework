@@ -6,7 +6,9 @@ import re
 
 from .challenge import MAX_BYTES, validate_bundle
 from .community import contract
+from .library import build as build_library
 from .presentation import validate_presentation
+from .workload import WORKLOAD_ID
 
 
 def validate_entry(entry, filename):
@@ -32,6 +34,7 @@ def validate_entry(entry, filename):
 def build(source, destination):
     root = Path(source)
     entries = []
+    published = []
     configuration = contract()
     files = sorted(root.glob("*.json"))
     if len(files) > 2000:
@@ -42,6 +45,7 @@ def build(source, destination):
         if path.is_symlink() or path.stat().st_size > MAX_BYTES:
             raise ValueError("Invalid contribution file")
         entry = validate_entry(json.loads(path.read_text()), path.name)
+        published.append(entry)
         # Relative traces remain in the linked file; keep the index small.
         bundle = entry["bundle"]
         entries.append(
@@ -64,12 +68,25 @@ def build(source, destination):
                 + path.name,
             }
         )
+    # FPS along each flight, so the CLI can chart a setup and compare any two.
+    library = build_library(
+        [e for e in published if e["bundle"].get("workload_id") == WORKLOAD_ID]
+    )
+    tracks = {s["digest"]: s["tracks"] for s in library["setups"] if "tracks" in s}
+    for entry in entries:
+        if entry["digest"] in tracks:
+            entry["tracks"] = tracks[entry["digest"]]
     # Write beside the target and replace, so a crash never leaves a truncated index.
     target = Path(destination)
     temporary = target.with_name(target.name + ".tmp")
     temporary.write_text(
         json.dumps(
-            {"contract": configuration, "entries": entries}, separators=(",", ":")
+            {
+                "contract": configuration,
+                "noise": library["noise"],
+                "entries": entries,
+            },
+            separators=(",", ":"),
         )
         + "\n"
     )

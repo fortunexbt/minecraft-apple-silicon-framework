@@ -1,6 +1,7 @@
 """Read shared setups and choose relevant candidates; never execute their recipes."""
 
 import json
+from pathlib import Path
 from urllib.request import Request, urlopen
 from .discover import hardware_info
 from .workload import WORKLOAD_ID
@@ -14,6 +15,27 @@ HARDWARE_FIELDS = (
     "cpu_cores",
     "model_identifier",
 )
+
+
+def read_index(source=None):
+    """The published index, or a local copy of data.json."""
+    try:
+        if source:
+            raw = Path(source).read_bytes()
+        else:
+            request = Request(URL, headers={"User-Agent": "silicon-shader"})
+            with urlopen(request, timeout=20) as response:
+                raw = response.read(20_000_001)
+        if len(raw) > 20_000_000:
+            raise ValueError("Public index too large; browse the website")
+        index = json.loads(raw)
+        if not isinstance(index["entries"], list):
+            raise ValueError("Invalid public setup index")
+        return index
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
+        raise ValueError(
+            "Cannot read the public setup index; use the website or retry later"
+        ) from error
 
 
 def _same_hardware_value(key, actual, requested):
@@ -147,15 +169,7 @@ def find(
             )
         target = {key: observed.get(key) for key in HARDWARE_FIELDS}
     try:
-        with urlopen(
-            Request(URL, headers={"User-Agent": "silicon-shader"}), timeout=20
-        ) as response:
-            raw = response.read(20_000_001)
-        if len(raw) > 20_000_000:
-            raise ValueError("Public index too large; browse the website")
-        entries = json.loads(raw)["entries"]
-        if not isinstance(entries, list):
-            raise ValueError("Invalid public setup index")
+        entries = read_index()["entries"]
         standard = [
             entry for entry in entries if entry.get("workload_id") == WORKLOAD_ID
         ]
