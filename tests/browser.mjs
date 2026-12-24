@@ -73,6 +73,8 @@ async function drive(page, shot) {
   assert.match(page.url(), /a=809f46ec986c&b=2ca24ee42443/);
   await page.locator('.event.stutter').first().click({ force: true });
   assert.ok(await page.locator('#stutter').isVisible());
+  const [panel, brand] = [await page.locator('#stutter').boundingBox(), await page.locator('.brand').boundingBox()];
+  assert.ok(panel.y >= brand.y + brand.height || panel.x >= brand.x + brand.width, 'the stutter panel covers the title');
   await page.waitForTimeout(900);
   await shot('stutter');
 
