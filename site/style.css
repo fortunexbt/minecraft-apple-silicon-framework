@@ -230,6 +230,7 @@ figcaption { margin-top: 12px; font-size: .8125rem; }
 .found { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .found th { text-align: left; font-weight: 400; white-space: nowrap; padding: 0 20px 0 0; width: 1%; }
 .found thead th { font-size: .875rem; padding-bottom: 8px; }
+.found thead th:last-child { white-space: normal; }
 .found td > div { display: flex; align-items: center; gap: 12px; height: 44px; }
 .found i { flex: none; height: 32px; width: calc(var(--share) * 72%); background: var(--b); }
 .found td { font-weight: 700; }
