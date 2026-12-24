@@ -31,6 +31,9 @@ async function drive(page, shot) {
   const value = selector => page.locator(selector).getAttribute('aria-valuenow').then(Number);
   const show = selector => page.locator(selector).evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
   const { width } = page.viewportSize();
+  // The first screen clips its contents, so the page's scroll width can't show a column that runs off the edge.
+  const fits = async () => assert.deepEqual(await page.locator('.runs :is(th, td, button)').evaluateAll(cells =>
+    cells.filter(cell => cell.getBoundingClientRect().right > innerWidth).map(cell => cell.textContent)), []);
 
   const before = await value('#playhead');
   await page.waitForFunction(from => Number(document.getElementById('playhead').getAttribute('aria-valuenow')) > from + 0.5, before);
@@ -66,9 +69,12 @@ async function drive(page, shot) {
   await page.locator('[data-pick=b]').click();
   await page.locator('#choices button', { hasText: 'Clear Water 24' }).click();
   assert.match(await text('#verdict'), /may be faster/);
+  await fits();
   assert.match(page.url(), /a=809f46ec986c&b=2ca24ee42443/);
   await page.locator('.event.stutter').first().click({ force: true });
   assert.ok(await page.locator('#stutter').isVisible());
+  const [panel, brand] = [await page.locator('#stutter').boundingBox(), await page.locator('.brand').boundingBox()];
+  assert.ok(panel.y >= brand.y + brand.height || panel.x >= brand.x + brand.width, 'the stutter panel covers the title');
   await page.waitForTimeout(900);
   await shot('stutter');
 
@@ -96,6 +102,7 @@ async function drive(page, shot) {
   assert.equal(await text('.tag.left'), 'Vibrant 16');
   assert.equal(await page.locator('#chip option:checked').textContent(), 'M3 Pro');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await fits();
 }
 
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
