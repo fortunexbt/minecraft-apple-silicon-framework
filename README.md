@@ -66,6 +66,8 @@ python3 -m unittest discover -s tests -v
 
 Read [AGENTS.md](AGENTS.md) first. To share a flight from your own Mac, see [docs/CHALLENGE.md](docs/CHALLENGE.md). Submissions that only add data merge once they validate.
 
+If Silicon Shader is useful to you, you can [support this project](https://fortunexbt.com/support).
+
 ## Licence
 
 The code is [MIT](LICENSE). Mods, shaders, the Faithful 32x textures in the screenshots and the B612 font are credited in [THIRD_PARTY.md](THIRD_PARTY.md). This project isn't affiliated with Apple or Prism.
